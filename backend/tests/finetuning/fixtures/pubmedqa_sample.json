@@ -1,0 +1,4 @@
+[
+ {"pubid": 111, "question": "Does tamoxifen reduce recurrence?", "context": {"contexts": ["Background text one.", "Results text two."], "labels": ["BACKGROUND", "RESULTS"]}, "long_answer": "Tamoxifen reduced recurrence in the cohort.", "final_decision": "yes"},
+ {"pubid": 222, "question": "Is screening useful at 40?", "context": {"contexts": ["Only one context."], "labels": ["BACKGROUND"]}, "long_answer": "Evidence is mixed.", "final_decision": "maybe"}
+]
