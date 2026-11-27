@@ -44,7 +44,7 @@ AGE_REPLACEMENT: Final[str] = "90 anos ou mais"
 NUMBERED_CATEGORIES: Final[tuple[str, ...]] = ("PACIENTE", "PROFISSIONAL", "PESSOA", "LOCAL")
 SIMPLE_LABELS: Final[tuple[str, ...]] = (
     "CPF", "CNS", "RG", "TELEFONE", "EMAIL", "DATA", "ENDERECO", "CEP", "PRONTUARIO", "CRM",
-    "REGISTRO_PROFISSIONAL", "PLACA", "IP", "SEGREDO", "ID", "NOME",
+    "REGISTRO_PROFISSIONAL", "PLACA", "IP", "SEGREDO", "ID", "NOME", "AUTOR",
 )
 LABEL_RE: Final[re.Pattern[str]] = re.compile(
     r"\[(?:" + "|".join(SIMPLE_LABELS) + r"|(?:" + "|".join(NUMBERED_CATEGORIES) + r")(?:_\d+)?)\]"
@@ -66,6 +66,25 @@ _MONTH_YEAR_RE: Final[re.Pattern[str]] = re.compile(
 _AGE_RE: Final[re.Pattern[str]] = re.compile(r"(?<!\d)(\d{2,3})\s+anos\b(?!\s+ou\s+mais)", re.IGNORECASE)
 _LONG_DIGITS_RE: Final[re.Pattern[str]] = re.compile(r"(?<!\d)\d(?:[.\-/()]?\d){10,}(?!\d)")
 _CPF_CONTEXT_RE: Final[re.Pattern[str]] = re.compile(r"(?:cpf|documento)\W{0,6}$", re.IGNORECASE)
+_RULE_ID_RE: Final[re.Pattern[str]] = re.compile(r"\bP-\d{3}\b")  # IDs de regra de negócio: não são PII
+# Autor de citação ("Nome Sobrenome et al.", "SOBRENOME et al."): rótulo único [AUTOR] (auditoria D1).
+_AUTHOR_TOKEN = r"(?:[A-ZÀ-Ý][\wà-ÿ'-]+|[A-ZÀ-Ý]{2,})"
+_AUTHOR_RE: Final[re.Pattern[str]] = re.compile(
+    r"(" + _AUTHOR_TOKEN + r"(?:[ \t]+(?:(?:de|da|do|dos|das|e|di|van|von)[ \t]+)?" + _AUTHOR_TOKEN + r"){0,3})"
+    r"[ \t]+et[ \t]+al\b"
+)
+_AUTHOR_LEAD_WORDS: Final[frozenset[str]] = frozenset({
+    "segundo", "conforme", "fonte", "ver", "em", "por", "de", "da", "do", "com", "acordo", "para",
+    "estudo", "estudos", "dados", "ref", "referencia", "referencias", "apud", "according", "to",
+})
+# Estatística (IC 2.06-7.17) não é data: número colado ao trecho, com separador, invalida o match.
+_NUM_BEFORE_RE: Final[re.Pattern[str]] = re.compile(r"\d[.,\-/]$")
+_NUM_AFTER_RE: Final[re.Pattern[str]] = re.compile(r"^[.,\-/]\d")
+
+
+def is_statistical_number(text: str, start: int, end: int) -> bool:
+    """True se o trecho está colado a números (ex.: '06-7.17' em '2.06-7.17'): não é data real."""
+    return bool(_NUM_BEFORE_RE.search(text[max(0, start - 2):start])) or bool(_NUM_AFTER_RE.match(text[end:end + 2]))
 
 # ------------------------------------------------------------------------------------------------
 # CLINICAL_ALLOWLIST (RIPD 24.4) — só NER; comparação sem acento/caixa, por token
@@ -86,6 +105,17 @@ CLINICAL_ALLOWLIST: Final[tuple[str, ...]] = (
     "INCA", "SUS", "Ministério da Saúde", "FEBRASGO", "SBM", "OMS", "WHO", "NCCN", "ASCO", "ESMO",
     "NHS", "NIH", "MedlinePlus", "PubMed",
     "tamoxifeno", "letrozol", "anastrozol", "metformina", "SOP", "PCOS", "DIU",
+    # Siglas/estadiamento/escalas clínicas inequívocas (auditoria F2 D2) - só saída do NER.
+    "T1", "T2", "T3", "T4", "T4a", "T4b", "T4c", "T4d", "Tis", "N0", "N1", "N2", "N3", "M0", "M1",
+    "PAAF", "BAAF", "CDI", "CLI", "CDIS", "IPF", "OSA", "CPAP", "BiPAP", "ESS", "PSQI", "FOSQ", "BDI",
+    # Rótulos estruturais dos templates sintéticos (laudo/procedimento/receita) - só saída do NER.
+    "Achados", "Achado", "Categoria", "Sinais", "alerta", "Indicação", "Preparo", "Etapas",
+    "Cuidados", "Aviso", "Quadro", "Status", "Técnica", "Conclusão", "Impressão", "Recomendação",
+    "Classificação", "Descrição", "Procedimento", "Opções",
+    # Termos anatômicos/clínicos e categorias BI-RADS vindos dos laudos sintéticos (D2).
+    "Útero", "Bexiga", "Hematoma", "Mastalgia", "Desconforto", "Suspeito", "Correlação", "Estruture",
+    "Malignidade", "Inconclusivo", "Benigno", "biopsy", "core", "4A", "4B", "4C",
+    "0", "1", "2", "3", "4", "5", "6",
 )
 # Termos que coincidem com sobrenomes comuns: só protegidos com contexto clínico antes (24.4).
 GENERIC_ALLOWLIST: Final[frozenset[str]] = frozenset({
@@ -100,7 +130,8 @@ _CLINICAL_CONTEXT_RE: Final[re.Pattern[str]] = re.compile(
     re.IGNORECASE,
 )
 _PROFESSIONAL_CONTEXT_RE: Final[re.Pattern[str]] = re.compile(
-    r"(?:\b(?:dr|dra|enf|prof|doutor|doutora|m[ée]dic[oa]|enfermeir[oa])\.?|assinad[oa]\s+por)\s*$",
+    r"(?:\b(?:dr|dra|enf|prof|doutor|doutora|m[ée]dic[oa]|enfermeir[oa])\.?"
+    r"|m[ée]dic[oa]\s+identificad[oa]\W{0,3}|assinad[oa]\s+por)\s*$",
     re.IGNORECASE,
 )
 _CITATION_BEFORE_RE: Final[re.Pattern[str]] = re.compile(
@@ -131,6 +162,19 @@ def _norm(text: str) -> str:
     return "".join(c for c in decomposed if not unicodedata.combining(c)).lower()
 
 
+_UPPER_WORD_RE: Final[re.Pattern[str]] = re.compile(r"(?<!\w)[A-ZÀ-Ý]{2,}(?!\w)")
+
+
+def _detection_view(text: str) -> str:
+    """Texto só para o NER: palavras em CAIXA ALTA viram Title Case (mesmo comprimento/offsets).
+
+    O NER pt marca títulos ("LAUDO...") como PER; em Title Case deixam de ser nome, e nomes em
+    maiúsculas ("MARIA SILVA") continuam detectáveis. Offsets valem para o texto original.
+    """
+    view = _UPPER_WORD_RE.sub(lambda m: m.group(0).capitalize(), text)
+    return view if len(view) == len(text) else text
+
+
 def _alnum_tokens(text: str) -> list[str]:
     return [t for t in re.split(r"[^a-z0-9]+", _norm(text)) if t]
 
@@ -156,7 +200,11 @@ def _overlaps(span: tuple[int, int], spans: list[tuple[int, int]]) -> bool:
 
 def _protected_spans(text: str) -> list[tuple[int, int]]:
     """Rótulos oficiais e PAC-NNN: nunca reescritos."""
-    return [m.span() for m in LABEL_RE.finditer(text)] + [m.span() for m in PATIENT_CODE_PATTERN.finditer(text)]
+    return (
+        [m.span() for m in LABEL_RE.finditer(text)]
+        + [m.span() for m in PATIENT_CODE_PATTERN.finditer(text)]
+        + [m.span() for m in _RULE_ID_RE.finditer(text)]
+    )
 
 
 def _apply_edits(text: str, edits: list[tuple[int, int, str]]) -> str:
@@ -179,7 +227,7 @@ class AnonymizationResult:
 
     text: str
     entities_found: dict[str, int] = field(default_factory=dict)
-    replacements: dict[str, str] = field(default_factory=dict)
+    replacements: dict[str, str] = field(default_factory=dict, repr=False)  # nunca no repr (PII)
 
 
 class _DocState:
@@ -251,6 +299,8 @@ class Anonymizer:
         value = match.group(0)
         if key == "SEGREDO" and CARD_NUMBER_PATTERN.fullmatch(value):
             return is_valid_luhn(value)  # cartão só é segredo com Luhn; senão segue a regra do CNS/CPF
+        if key == "DATA" and is_statistical_number(text, match.start(), match.end()):
+            return False  # intervalo/estatística ("CI 2.06-7.17"), não data
         if key == "IP":
             return is_valid_ip(value)
         if key == "PLACA":
@@ -292,6 +342,31 @@ class Anonymizer:
                 state.record(match.group(0), "[ID]", "ID")
         return _apply_edits(text, edits)
 
+    @staticmethod
+    def _author_pass(text: str, state: _DocState) -> str:
+        """Autor de citação ("Fulano Silva et al.", "SILVA et al.") vira [AUTOR] (auditoria D1).
+
+        Roda antes das regex para que o "al." de "et al." não seja lido como endereço; o trecho
+        substituído inclui o "et al.".
+        """
+        protected = _protected_spans(text)
+        edits: list[tuple[int, int, str]] = []
+        for match in _AUTHOR_RE.finditer(text):
+            start = match.start(1)
+            words = list(re.finditer(r"\S+", text[start:match.end(1)]))
+            skip = 0
+            while skip < len(words) and _norm(words[skip].group(0)) in _AUTHOR_LEAD_WORDS:
+                skip += 1
+            if skip == len(words):
+                continue
+            start += words[skip].start()
+            end = match.end() + (1 if text[match.end():match.end() + 1] == "." else 0)
+            if _overlaps((start, end), protected):
+                continue
+            edits.append((start, end, "[AUTOR]"))
+            state.record(text[start:end], "[AUTOR]", "AUTOR")
+        return _apply_edits(text, edits)
+
     # -------------------------------------------------------------------------------- pessoas / NER
     @staticmethod
     def _ner_person_category(text: str, start: int, end: int) -> str:
@@ -312,7 +387,7 @@ class Anonymizer:
             context_word = _norm(text[match.start():span[0]]).strip(" .:")
             category = "PROFISSIONAL" if context_word.startswith(("dr", "enf")) else "PACIENTE"
             accepted.append((span[0], span[1], category))
-        doc = self._nlp(text)  # exceção propaga: fail-closed (G7)
+        doc = self._nlp(_detection_view(text))  # exceção propaga: fail-closed (G7)
         ents = sorted(doc.ents, key=lambda e: (e.start_char, -(e.end_char - e.start_char)))
         taken = [(s, e) for s, e, _ in accepted] + protected
         for ent in ents:
@@ -376,6 +451,7 @@ class Anonymizer:
     def anonymize(self, text: str, doc_id: str) -> AnonymizationResult:
         """Anonimiza um documento (estado de pseudônimos isolado por chamada; `doc_id` só identifica)."""
         state = _DocState(text)
+        text = self._author_pass(text, state)
         for key, pattern, group in self._passes:
             text = self._regex_pass(text, state, key, pattern, group)
         text = self._age_pass(text, state)
@@ -384,84 +460,13 @@ class Anonymizer:
         return AnonymizationResult(text=text, entities_found=state.found, replacements=state.replacements)
 
 
-# ------------------------------------------------------------------------------------------------
-# PIIGate (RIPD 24.5)
-# ------------------------------------------------------------------------------------------------
-_GATE_PLACEHOLDER: Final[str] = "\x00"
-_DIGIT_RUN_RE: Final[re.Pattern[str]] = re.compile(r"(?<!\d)\d(?:[.\-/() \t]*\d){10,}")
-_G2_CONTEXT_RE: Final[re.Pattern[str]] = re.compile(
-    r"\b(?:cpf|cns|rg|tel|telefone|cel|celular|fone|whats|whatsapp|prontu[áa]rio|matr[íi]cula"
-    r"|registro|cep|conv[êe]nio|carteirinha)\b[^\d\n]{0,20}\d(?:[.\-/() \t]*\d){7,9}(?!\d)",
-    re.IGNORECASE,
-)
-_G3_PATTERNS: Final[tuple[re.Pattern[str], ...]] = (
-    EMAIL_PATTERN,
-    re.compile(r"(?<![\w.])@[A-Za-z_][\w.]{2,}"),
-    re.compile(r"\bhttps?://[^\s/@]*:[^\s/@]*@", re.IGNORECASE),
-    re.compile(r"[?&](?:cpf|nome|email|paciente|id_paciente|token|user|usuario)=", re.IGNORECASE),
-)
-_G6_RE: Final[re.Pattern[str]] = re.compile(
-    r"\b(?:nome(?:\s+completo)?|paciente|cpf|rg|telefone|endere[çc]o|nascimento)\b[ \t]*:[ \t]*(?!\x00)\S",
-    re.IGNORECASE,
-)
+def __getattr__(name: str) -> Any:
+    """Reexporta `PIIGate` (agora em gate.py) sem import circular; mantém o import histórico."""
+    if name == "PIIGate":
+        from finetuning.preprocessing.gate import PIIGate
 
-
-class PIIGate:
-    """Gate residual G1-G7: devolve só códigos (nunca o valor) e não altera o texto."""
-
-    def __init__(self, nlp: Any | None = None) -> None:
-        self._nlp = nlp  # opcional: habilita a 2a passada de NER do G5
-
-    def has_residual_pii(self, text: str) -> list[str]:
-        try:
-            return self._check(text)
-        except Exception:  # noqa: BLE001 - fail-closed: erro no gate reprova o registro (G7)
-            return ["G7"]
-
-    def _check(self, original: str) -> list[str]:
-        text = LABEL_RE.sub(_GATE_PLACEHOLDER, original)
-        text = PATIENT_CODE_PATTERN.sub(_GATE_PLACEHOLDER, text)
-        reasons: list[str] = []
-        if self._g1(text):
-            reasons.append("G1")
-        if _DIGIT_RUN_RE.search(text) or _G2_CONTEXT_RE.search(text):
-            reasons.append("G2")
-        if any(p.search(text) for p in _G3_PATTERNS):
-            reasons.append("G3")
-        if DATE_PATTERN.search(text):
-            reasons.append("G4")
-        if self._g5(text):
-            reasons.append("G5")
-        if _G6_RE.search(text):
-            reasons.append("G6")
-        return reasons
-
-    @staticmethod
-    def _g1(text: str) -> bool:
-        for key, pattern in PII_PATTERNS.items():
-            if key in ("DATA", "PESSOA"):  # reportados em G4 e G5
-                continue
-            for match in pattern.finditer(text):
-                value = match.group(0)
-                if key == "PLACA" and is_allowlisted_plate(value):
-                    continue
-                if key == "IP" and not is_valid_ip(value):
-                    continue
-                return True
-        return False
-
-    def _g5(self, text: str) -> bool:
-        for match in PERSON_CONTEXT_PATTERN.finditer(text):
-            if not _is_allowlisted(match.group(1), ""):
-                return True
-        if self._nlp is None:
-            return False
-        for ent in self._nlp(text).ents:
-            if ent.label_ == "PER" and not _is_allowlisted(ent.text, text[max(0, ent.start_char - 40):ent.start_char]):
-                return True
-            if ent.label_ in ("LOC", "ORG") and _STRICT_LOC_RE.search(ent.text):
-                return True
-        return False
+        return PIIGate
+    raise AttributeError(name)
 
 
 def load_nlp(model: str = DEFAULT_PT_MODEL) -> Any:

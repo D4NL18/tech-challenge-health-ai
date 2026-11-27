@@ -188,7 +188,8 @@ def test_ambiguous_partial_name_gets_new_index() -> None:
 
 
 def test_name_normalization_ignores_case_and_accent() -> None:
-    result = anon("José Antônio e JOSE ANTONIO", {"José Antônio": "PER", "JOSE ANTONIO": "PER"})
+    # o stub ve a visao Title Case (CAIXA ALTA normalizada)
+    result = anon("José Antônio e JOSE ANTONIO", {"José Antônio": "PER", "Jose Antonio": "PER"})
     assert result.text.count("[PACIENTE_1]") == 2
 
 
@@ -235,9 +236,9 @@ def test_professional_name_with_title_gets_profissional_label() -> None:
     assert "Prado" not in result.text
 
 
-def test_cited_author_gets_pessoa_label() -> None:
+def test_cited_author_gets_autor_label() -> None:
     result = anon("Conforme Smith et al.", {"Smith": "PER"})
-    assert "[PESSOA_1]" in result.text
+    assert "[AUTOR]" in result.text
     assert "Smith" not in result.text
 
 
@@ -409,3 +410,106 @@ def test_gate_does_not_modify_or_leak_value_in_reasons() -> None:
 
 def test_gate_plate_allowlist_exception() -> None:
     assert not PIIGate().has_residual_pii("estadiamento TNM2017 e WHO2019")
+
+
+# ------------------------------------------------------------------ CAIXA ALTA (NER so ve Title Case)
+class CaseSensitiveNLP:
+    """Imita o NER real: titulo em CAIXA ALTA vira PER; nome so e detectado em Title Case."""
+
+    def __call__(self, text: str) -> _Doc:
+        import re
+
+        ents = [_Ent(m.group(0), "PER", m.start(), m.end()) for m in re.finditer(r"\b[A-Z]{3,}(?: [A-Z]{3,})*\b", text)]
+        ents += [_Ent(m.group(0), "PER", m.start(), m.end()) for m in re.finditer(r"\bMaria Silva\b", text)]
+        return _Doc(sorted(ents, key=lambda e: e.start_char))
+
+
+def test_uppercase_section_titles_are_not_person() -> None:
+    text = "LAUDO DE ULTRASSONOGRAFIA PELVICA\nSUGESTAO: controle anual"
+    result = Anonymizer(CaseSensitiveNLP()).anonymize(text, "d")
+    assert result.text == text
+    assert not PIIGate(CaseSensitiveNLP()).has_residual_pii(result.text)
+
+
+def test_uppercase_person_name_is_still_anonymized() -> None:
+    result = Anonymizer(CaseSensitiveNLP()).anonymize("ATENDIMENTO PARA MARIA SILVA HOJE", "d")
+    assert "MARIA SILVA" not in result.text
+    assert "[PACIENTE_1]" in result.text
+    assert result.text.startswith("ATENDIMENTO PARA ")
+
+
+def test_gate_uppercase_title_ignored_but_uppercase_name_flagged() -> None:
+    gate = PIIGate(CaseSensitiveNLP())
+    assert not gate.has_residual_pii("LAUDO DE MAMOGRAFIA")
+    assert "G5" in gate.has_residual_pii("ATENDIMENTO PARA MARIA SILVA")
+
+
+# ------------------------------------------------------------------ Auto-Healer F2 (tentativa 2)
+@pytest.mark.parametrize("text", [
+    'Fonte: Briguenti Ramalho et al., "Titulo", Revista X, 2024.',
+    "Segundo Maria Souza et al. a taxa e alta.",
+    "Estudo (CALEFFI et al., 2020) mostra isso.",
+    "Conforme CALEFFI et al. houve resposta.",
+])
+def test_author_citation_uses_autor_label_and_never_patient(text: str) -> None:
+    out = anon(text).text
+    assert "[AUTOR]" in out
+    assert "[PACIENTE" not in out and "[ENDERECO]" not in out and "[LOCAL" not in out
+    for leaked in ("Briguenti", "Ramalho", "CALEFFI", "Souza"):
+        assert leaked not in out
+
+
+def test_autor_label_is_preserved_and_gate_ignores_it() -> None:
+    assert anon("[AUTOR] et al. mostram").text.startswith("[AUTOR]")
+    assert PIIGate().has_residual_pii("Fonte: [AUTOR] et al., 2024.") == []
+
+
+@pytest.mark.parametrize("term", ["PAAF", "CDI", "T4a", "T4d", "BI-RADS", "CPAP", "PSQI", "Achados", "Categoria", "Sinais"])
+def test_clinical_terms_and_template_labels_not_masked_as_local(term: str) -> None:
+    out = anon(f"Descricao: {term} presente", {term: "LOC"}).text
+    assert term in out and "[LOCAL" not in out
+
+
+def test_allowlist_never_exempts_regex_for_new_terms() -> None:
+    assert "[CPF]" in anon("Achados CPF 529.982.247-25", {"Achados": "LOC"}).text
+
+
+def test_statistical_intervals_are_not_dates() -> None:
+    text = "OR 3.83, 95% CI 2.06-7.17 e 95% CI 1.42-3.10"
+    assert anon(text).text == text
+    assert PIIGate().has_residual_pii(text) == []
+
+
+def test_real_date_still_replaced_next_to_statistics() -> None:
+    assert "[DATA]" in anon("CI 2.06-7.17, coleta 12/03/2024").text
+
+
+def test_medico_identificado_is_profissional_and_rule_ids_preserved() -> None:
+    out = anon("aprovada por medico identificado (Carlos Lima, P-046).", {"Carlos Lima": "PER"}).text
+    assert "[PROFISSIONAL_1]" in out and "[PACIENTE" not in out and "P-046" in out
+
+
+def test_rule_ids_not_treated_as_person() -> None:
+    out = anon("validacao (P-040, P-046).", {"P-040": "PER"}).text
+    assert "P-040" in out and "[PACIENTE" not in out
+
+
+def test_replacements_hidden_from_repr() -> None:
+    result = anon("CPF 529.982.247-25")
+    assert "529.982" not in repr(result)
+
+
+def test_piigate_importable_from_gate_module() -> None:
+    from finetuning.preprocessing.gate import PIIGate as G
+    assert G is PIIGate
+
+
+def test_gate_ignores_rule_ids_even_if_ner_flags_them() -> None:
+    gate = PIIGate(FakeNLP({"P-040": "PER"}))
+    assert gate.has_residual_pii("aprovada por medico identificado ([PROFISSIONAL_1], P-040, P-046).") == []
+
+
+@pytest.mark.parametrize("term", ["Útero", "Hematoma", "4B", "Categoria BI-RADS 6: Malignidade", "core biopsy"])
+def test_anatomical_and_birads_terms_not_masked_as_local(term: str) -> None:
+    out = anon(f"Achado {term} visto", {term: "LOC"}).text
+    assert "[LOCAL" not in out
