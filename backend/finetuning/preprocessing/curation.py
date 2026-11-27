@@ -20,12 +20,13 @@ _CONFIG_PATH = Path(__file__).with_name("curation_config.yaml")
 _POISON_MAX_CHARS = 100_000
 
 
-def _load_config() -> dict:
+def load_config() -> dict:
+    """Configuração de curadoria (YAML versionado), compartilhada com o pipeline de preparo."""
     with _CONFIG_PATH.open(encoding="utf-8") as fh:
         return yaml.safe_load(fh)
 
 
-_CFG = _load_config()
+_CFG = load_config()
 _QF = _CFG["quality_filters"]
 _LEN = _CFG["lengths"]
 _FLAGS = re.IGNORECASE if _QF.get("case_insensitive") else 0
