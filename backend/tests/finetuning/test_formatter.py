@@ -82,3 +82,23 @@ class TestSplit:
         rs, _ = _dataset()
         out = stratified_group_split(rs, ratios=(0.8, 0.1, 0.1), group_key="id", seed=1)
         assert sum(len(s) for s in out) == len(rs)
+
+
+class TestSplitCrossTask:
+    """B1: um documento com registros de tarefas diferentes fica inteiro em um unico split."""
+
+    def test_group_is_global_across_tasks(self):
+        rs, docs, n = [], {}, 0
+        for d in range(30):
+            for task in (TaskType.FAQ_MEDICO, TaskType.PROTOCOL_QA):
+                for _ in range(2):
+                    n += 1
+                    r = rec(n, task=task)
+                    docs[r.id] = f"doc{d}"
+                    rs.append(r)
+        splits = stratified_group_split(rs, ratios=(0.8, 0.1, 0.1), group_key=lambda r: docs[r.id], seed=7)
+        g = [{docs[r.id] for r in s} for s in splits]
+        assert not (g[0] & g[1]) and not (g[0] & g[2]) and not (g[1] & g[2])
+        assert sum(len(s) for s in splits) == len(rs)
+        assert all(len(s) > 0 for s in splits)
+        assert 0.7 <= len(splits[0]) / len(rs) <= 0.9

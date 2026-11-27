@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import random
-from collections import defaultdict
+from collections import Counter, defaultdict
 from typing import Callable
 
 from finetuning.schemas import CorpusRecord
@@ -41,24 +41,37 @@ def stratified_group_split(
     group_key: Callable[[CorpusRecord], object] | str = source_doc_of,
     seed: int = 42,
 ) -> tuple[list[CorpusRecord], list[CorpusRecord], list[CorpusRecord]]:
-    """Split train/val/test sem interseção de grupos, estratificado por task_type, determinístico."""
+    """Split train/val/test com grupo GLOBAL (um documento inteiro em um único split), determinístico.
+
+    A estratificação por task_type é aproximada: cada grupo vai ao split com maior déficit
+    ponderado pela composição de tarefas do grupo (grupos maiores primeiro).
+    """
     key_fn = (lambda r: getattr(r, group_key)) if isinstance(group_key, str) else group_key
-    rng = random.Random(seed)
-    by_task: dict[str, dict[str, list[int]]] = defaultdict(lambda: defaultdict(list))
+    groups: dict[str, list[int]] = defaultdict(list)
     for i, r in enumerate(records):
-        by_task[r.task_type.value][str(key_fn(r))].append(i)
+        groups[str(key_fn(r))].append(i)
+
+    task_totals = Counter(r.task_type.value for r in records)
+    targets = {t: [ratio * n for ratio in ratios] for t, n in task_totals.items()}
+    counts = {t: [0, 0, 0] for t in task_totals}
+
+    names = sorted(groups)
+    random.Random(seed).shuffle(names)
+    names.sort(key=lambda g: -len(groups[g]))  # estável: empates seguem a ordem sorteada
 
     assigned: list[list[int]] = [[], [], []]
-    for task in sorted(by_task):
-        groups = by_task[task]
-        names = sorted(groups)
-        rng.shuffle(names)
-        total = sum(len(groups[g]) for g in names)
-        targets = [ratio * total for ratio in ratios]
-        counts = [0, 0, 0]
-        for g in names:
-            deficits = [(targets[s] - counts[s]) / targets[s] if targets[s] else float("-inf") for s in range(3)]
-            s = max(range(3), key=lambda k: deficits[k])
-            assigned[s].extend(groups[g])
-            counts[s] += len(groups[g])
+    for name in names:
+        composition = Counter(records[i].task_type.value for i in groups[name])
+        split = max(range(3), key=lambda s: _deficit_score(s, composition, targets, counts))
+        assigned[split].extend(groups[name])
+        for task, n in composition.items():
+            counts[task][split] += n
     return tuple([records[i] for i in sorted(idx)] for idx in assigned)  # type: ignore[return-value]
+
+
+def _deficit_score(split: int, composition: Counter, targets: dict, counts: dict) -> float:
+    score = 0.0
+    for task, n in composition.items():
+        target = targets[task][split]
+        score += n * ((target - counts[task][split]) / target if target else -1e9)
+    return score
