@@ -22,7 +22,7 @@ MANIFEST_INDENT: Final[int] = 2
 
 def read_jsonl(path: Path) -> list[CorpusRecord]:
     """Lê um JSONL validando cada linha como CorpusRecord (inválido levanta ValidationError)."""
-    lines = Path(path).read_text(encoding=ENCODING).splitlines()
+    lines = Path(path).read_text(encoding=ENCODING).split("\n")
     return [CorpusRecord.model_validate_json(line) for line in lines if line.strip()]
 
 
