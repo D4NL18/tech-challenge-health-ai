@@ -15,7 +15,7 @@ birads:
   1: {descricao: "Negativo", recomendacao: "Rastreamento de rotina conforme faixa etária"}
   2: {descricao: "Achado benigno", recomendacao: "Rastreamento de rotina"}
   3: {descricao: "Provavelmente benigno", recomendacao: "Controle de curto intervalo (6 meses)"}
-  4: {descricao: "Suspeito (4A, 4B, 4C)", recomendacao: "Considerar biópsia, a critério do médico responsável"}
+  4: {descricao: "Suspeito (4A, 4B, 4C)", recomendacao: "Considerar biópsia, a critério da equipe assistente"}
   5: {descricao: "Altamente sugestivo de malignidade", recomendacao: "Biópsia e encaminhamento ao especialista"}
   6: {descricao: "Malignidade comprovada por biópsia", recomendacao: "Conduta terapêutica definida pela equipe oncológica"}
 alert_birads_gte: 4   # P-045: resultado crítico sem conduta gera alerta
