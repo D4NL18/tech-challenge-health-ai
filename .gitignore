@@ -25,6 +25,7 @@ gcp_key.json
 *.zip
 
 .agents/
+AGENTS.md
 GEMINI.md
 
 # Fase 3 (F0, passo 0.7): dados brutos e artefatos de fine-tuning nunca entram no Git
