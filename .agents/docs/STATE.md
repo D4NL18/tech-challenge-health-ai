@@ -37,6 +37,12 @@ Este documento é mantido exclusivamente pelo **Orquestrador**. Ele serve como u
 | R3 (Etapa 4) | `reviewer` ∥ `tester` | ✅ APROVADO COM RESSALVAS; I-1 (semente só no teste do VRP), I-2 (`AST-050`) e I-3 (teste de configuração inválida) corrigidos pelo Orquestrador; I-4: hash versionado em `model_scorecard.sha256`, `.agents/` segue fora do git. Venv limpo: 298 passed, 1 skipped, 5/5 execuções estáveis; stub real 501 `AST-050`; cold start local 7,5 s |
 | R4 (Fechamento) | Orquestrador | ✅ 2026-11-20: 11 commits atômicos na `feature/fase3-f0-fundacao`, merge em `feature/fase3`, push das duas branches. CI no GitHub verde na `feature/fase3` (run 44781593316); prova do bloqueio com teste quebrado (run 44780797129: job `test` falhou, deploys pulados; branch descartável apagada). Imagem Docker auditada (4,13 GB, sem libs de treino nem dados). Testes de integração com pgvector: 2 passed. Passo 0.9 (A8, A9, A10 local) executado: ver `STATE_F0_smoke-gpu.md` |
 
+## F1 — Execução (Coleta e Geração do Corpus) · iniciada em 2026-11-27
+- **Plano:** `.agents/docs/plans/F01-corpus.md` · **Triagem:** T1 parcial (IA, sem PII real: dados públicos + sintéticos com PII fictícia), sem checkpoint, Etapas 2, 3 e 4.
+- **Branch:** `feature/fase3-f1-corpus`, criada do HEAD de `chore/update-ai-agents-skills` (contém F0 R5: scorecard v3 e settings; `feature/fase3` é ancestral). Estados isolados: `STATE_F1_<agente>.md`.
+- **Acionados:** ai-specialist, tester×2, developer×2, reviewer. **Pulados:** PO/analyst (sem escopo novo), architect (ADR-005), dba, privacy-officer (auditoria na F2), security, designer/ux-reviewer, devops (nada publicado).
+- **Rodadas:** R1 ⏳ (ai-specialist: schema, prompts, templates) · R2 · R3 · R4 · R5 · R6.
+
 ### Mudança de escopo pós-F0 (pedida pelo usuário em 2026-11-21) — Gemini escolhível com tier pago
 Triagem: T1 parcial (só Etapa 2 + checkpoint; sem código nesta rodada). Agentes: `finance-advisor`, `analyst`, `privacy-officer`, `architect` (onda 1) e `ai-specialist` (onda 2). Pulados: `product-owner`, `dba`, `designer`/`ux-reviewer` (UI só na F9), `security` (entra na F5/F7), `tester`/`developer` (sem código).
 1. **Gemini deixa de ser só referência/contingência e passa a candidato escolhível no painel admin**, ao lado dos fine-tuned locais, decidido por métricas e benchmarks no scorecard (F10).
@@ -127,3 +133,10 @@ Triagem: T1 parcial, só Etapa 2, sem código. Acionados: `architect` (ADRs, BR-
 - [x] 10. Validação de Testes QA e Loop de Auto-Healer (Tester) - *Frontend build código 0; 27 testes backend passando*
 - [x] 11. Auditoria de Cibersegurança e Red Teaming (SecOps)
 - [x] 12. Validação de CI/CD, Documentação e Relatórios Técnicos (DevOps)
+## F2 — Execução (Anonimização e Curadoria) · iniciada em 2026-11-27
+- **Branch:** `feature/fase3-f2-anonimizacao`, movida da worktree `-f2` para o checkout principal em 2026-11-27, após o fim da F1 (worktree removida). R2 (testes) e R3 (código) concluídas e commitadas; R4 aguarda o NER (venv `backend/venv_f2`).
+- **R1 ✅:** `privacy-officer` (RIPD seção 24, Adendo 1.5) e `ai-specialist` (`backend/finetuning/preprocessing/curation_config.yaml`). Estado: `STATE_F2_privacy-officer.md`.
+- **Checkpoint ⏸ aguardando o usuário:** política de anonimização (24.9, 7 pontos) e parâmetros de curadoria (desbalanço pubmedqa 55%, faq_medico com 1 registro, idioma inglês, descarte de perguntas "do trecho", filtro de posologia, tokenizer).
+- **Pulados:** security, dba, architect, designer/ux-reviewer, devops (pipeline offline). R2–R6 pendentes.
+- **F2 concluída em 2026-11-27 (R1–R5):** 325 registros finais (train 244 / val 43 / test 38; 1809 de entrada), splits sem interseção de `source_doc`. R5: 1º lote **vetado pelo DPO** (autores em "et al.", [LOCAL] em excesso, rótulos) e bloqueador de split vazando grupo; Auto-Healer tentativas 1 e 2 corrigiram; reauditoria **aprovada com ressalvas**, revisão 2 **aprovada com ressalvas**, 697 testes verdes. Commits atômicos na `feature/fase3-f2-anonimizacao`. `test.jsonl` com hash em `reports/test_sha256.json` (congelar só após decidir se regera).
+- **Pendências:** pelvic com G5 em 9% (acima do alerta de 2%), super-mascaramento residual de siglas em [LOCAL_n], laudos sintéticos incoerentes (BI-RADS × texto) e baixa variedade dos templates (≈95% de duplicatas): são do gerador da F1; `faq_medico` com 6; laudo/procedimento/receita com <20 registros. Seção "Preparação e anonimização" (R6) não escrita. Sem push, sem merge.
