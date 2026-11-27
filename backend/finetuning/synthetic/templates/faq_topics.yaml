@@ -1,0 +1,25 @@
+# Tópicos x perfis de médico para a FAQ (prompts/physician_faq.md). Escopo P-042: saúde da mulher (mama, SOP).
+template_id: faq_topics
+task_type: faq_medico
+language: pt-BR
+license: "Sintético (CC0), não validado por médico; contexto vem dos PDFs de diretrizes"
+questions_per_topic: 3
+topics:
+  - rastreamento mamográfico por faixa etária
+  - fatores de risco para câncer de mama
+  - interpretação de categorias BI-RADS
+  - seguimento de BI-RADS 3
+  - indicação de biópsia mamária
+  - estadiamento do câncer de mama
+  - tratamento cirúrgico conservador versus mastectomia
+  - terapia endócrina adjuvante
+  - critérios de Rotterdam para SOP
+  - manejo de resistência insulínica na SOP
+  - hirsutismo e hiperandrogenismo
+  - alertas de exame pendente e resultado crítico
+profiles:
+  - {id: mastologista, descricao: "Mastologista com foco em decisões de conduta cirúrgica e oncológica"}
+  - {id: ginecologista, descricao: "Ginecologista de atenção primária, rastreamento e SOP"}
+  - {id: radiologista, descricao: "Radiologista de mama, laudos e categorização BI-RADS"}
+  - {id: residente, descricao: "Médico residente consultando rapidamente critérios e fluxos"}
+  - {id: oncologista, descricao: "Oncologista clínico, tratamento sistêmico e seguimento"}

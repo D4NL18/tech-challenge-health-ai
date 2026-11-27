@@ -1,0 +1,34 @@
+# Modelo de laudo de ultrassonografia pélvica com critérios de Rotterdam (SOP). Sintético, sem diagnóstico real.
+template_id: pelvic_ultrasound_report
+task_type: laudo
+language: pt-BR
+license: "Sintético (CC0), não validado por médico"
+instruction_variants:
+  - "Redija um laudo de ultrassonografia pélvica descrevendo os achados ovarianos informados."
+  - "Estruture os achados abaixo em laudo de ultrassom pélvico e relacione aos critérios de Rotterdam."
+fields:
+  via: ["transvaginal", "pélvica suprapúbica"]
+  utero: ["de dimensões e contornos normais", "com leiomioma intramural pequeno", "retrovertido, sem alterações"]
+  contagem_folicular: [6, 8, 12, 15, 20, 24]   # folículos de 2-9 mm por ovário
+  volume_ovariano_ml: [6.5, 8.0, 10.5, 12.0, 14.5]
+rotterdam:
+  criterios: ["oligo/anovulação", "hiperandrogenismo clínico ou laboratorial", "ovários policísticos à ultrassonografia"]
+  regra: "Dois de três critérios, após exclusão de outras etiologias"
+  morfologia_policistica: {foliculos_por_ovario_gte: 20, volume_ovariano_ml_gt: 10}
+output_template: |
+  LAUDO DE ULTRASSONOGRAFIA PÉLVICA ({via}) (modelo sintético educacional)
+  Útero: {utero}
+  Ovários: contagem folicular {contagem_folicular} por ovário; volume {volume_ovariano_ml} mL.
+  Correlação: {correlacao_rotterdam}
+  Aviso: documento sintético para fins educacionais; o diagnóstico de SOP exige correlação clínica e laboratorial pelo médico responsável.
+pii_plan:
+  rate: 0.10
+  fields: [nome_paciente, cpf, telefone, data_nascimento, email, endereco]
+  pools:
+    nome_paciente: ["Maria Exemplo da Silva", "Ana Teste Souza", "Joana Ficticia Lima", "Beatriz Modelo Santos"]
+    cpf: ["123.456.789-00", "000.000.001-91", "111.222.333-96"]
+    telefone: ["(11) 90000-0000", "(21) 90000-1234", "(31) 3000-0000"]
+    data_nascimento: ["01/01/1970", "15/06/1965", "30/11/1980"]
+    email: ["paciente.exemplo@exemplo.invalid", "teste.ficticio@exemplo.invalid"]
+    endereco: ["Rua Exemplo Ficticia, 100", "Avenida Teste Modelo, 2000"]
+  placement: "cabeçalho do campo input; nunca no output clínico"
