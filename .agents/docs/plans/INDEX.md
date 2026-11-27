@@ -6,6 +6,10 @@
 
 O plano está dividido em **12 fases (F0–F11), executadas uma de cada vez**. Uma fase só começa quando a anterior cumpriu o DoD e foi mesclada em `feature/fase3`. **Dentro de cada fase**, o trabalho é organizado em **rodadas**: agentes em paralelo, cada um com arquivos exclusivos. Cada fase aciona só os agentes e as etapas da pipeline que agregam valor a ela.
 
+> **Revisão de IA (2026-11-27):** os planos F03, F05–F10 e os documentos `00-*` foram revisados com as skills de LangChain, LangGraph, RAG, integração de LLM e MLOps (marcações `[Rev. IA]`). D1–D17 e o scorecard congelado não mudaram. Relatórios e propostas para decisão: `.agents/docs/STATE_REV_ia-llm-rag.md` e `.agents/docs/STATE_REV_langgraph-serving-avaliacao.md`.
+
+> **Política vigente (2026-11-27, substitui a rodada "Hydrogen ativo"):** o modelo **padrão** é um **LLM fine-tuned com dados próprios** (servido pelo `healthai-llm`, CPU, escala a zero). O `gemini-4-hydrogen` (tier pago) é só **fallback/contingência** e candidato medido na F10 (`-pgv`); fine-tuning de Gemini descartado (não há modelo tunável; Vertex só tuna Gemini 2.5–3.5); `gemini-4-neon` fora. Projeto **educacional, sem diagnóstico** (`educational_notice` em toda resposta). **Colab (AI Pro)** é complemento opcional do treino, só em fp32. **Custo mínimo:** operação ≈ US$0,31/mês, projeto inteiro ≈ US$3 do crédito de US$10 (`00-custos-finops.md`). Scorecard **v3** (hash `2bd95f82…e2222`, ADR-009 A4.5). O DoD global abaixo vale com essa política (produção responde com fine-tuned; custo mínimo). As demais decisões ficam para cada fase. Relatórios: `STATE_REV_colab-gemini.md`, `STATE_REV_fallback-*.md`.
+
 ## Como usar este plano
 
 1. Leia [Contexto, Requisitos e Decisões](00-contexto-e-decisoes.md): requisitos do PDF, inventário do código existente, decisões D1–D17, matriz de rastreabilidade, estrutura de diretórios e regras P-040…P-052.
@@ -47,7 +51,7 @@ flowchart LR
 | :--- | :--- | :--- | :--- |
 | D1 | Pool de modelos e regra de finalistas | Triagem de 5 modelos (`Llama-3.2-1B`, `Qwen2.5-1.5B`, `Qwen3-1.7B`, `Gemma-3-1B`, `Tucano-2b4`) → 2–3 finalistas com HPO; Gemini como referência (GPT fora por falta de crédito); escolha final no painel admin pelo scorecard (D13) | F0 (checkpoint) |
 | D3 | Onde treinar | Computador pessoal (GTX 1660 SUPER 6 GB, WSL2); Kaggle gratuito só como contingência | Definida |
-| D4 | Como servir o fine-tuned **em produção** (obrigatório) | Serviço único `healthai-llm` (`llama-swap` + `llama-server` em CPU): só o modelo ativo em memória, troca sob demanda, aquecimento automático no cold start, escala a zero, free tier; Gemini só como contingência, sem dados de paciente | F3 (latência confirmada na medição) |
+| D4 | Como servir o fine-tuned **em produção** (obrigatório) | Serviço único `healthai-llm` (`llama-server` em CPU, em modo router com `ctx-size` fixo por preset; ADR-002 Adendo 1): só o modelo ativo em memória, troca sob demanda, aquecimento automático no cold start, escala a zero, free tier; Gemini só como contingência, sem dados de paciente | F3 (latência confirmada na medição) |
 
 > A **D12** (estratégia de otimização de hiperparâmetros) já está definida: otimização bayesiana multifidelidade com Optuna. Detalhes na [F3](F03-fine-tuning-qlora.md#estratégia-de-otimização-de-hiperparâmetros-d12).
 > A **D13** (seleção do modelo ativo) também está definida: [scorecard de modelos](00-scorecard-modelos.md) pré-registrado na F0, calculado na F10 e usado pelo `ADMIN` para ativar o modelo no painel.
