@@ -1,0 +1,67 @@
+# Parâmetros de curadoria F2 (dono: ai-specialist). Consumido por curation.py/formatter.py/prepare_dataset.py.
+# Reuso: dedup_near usa SimilarityLLMCache.normalize_text/_build_feature_counter/cosine_similarity
+# (app/services/llm_governance.py); drop_poisoned usa PromptSecurityGuard.inspect(text).is_safe.
+seed: 42
+review_sample_size: 100
+
+dedup:
+  exact: {normalize: true}            # sha256 do texto normalizado (instruction + output)
+  near:
+    threshold: 0.9                    # cosseno (> o 0.85 do cache: dataset exige mais rigor)
+    block_by: task_type               # evita O(n^2) global e falsos positivos entre tarefas
+    fields: [instruction, output]
+
+lengths:                              # em caracteres, após limpeza
+  instruction: {min: 15, max: 600}
+  input: {min: 0, max: 4000}
+  output: {min: 40, max: 3500}
+max_tokens: 1024                      # alinhado ao max_seq_length da F3 (system + user + assistant)
+tokens_per_char_estimate: 0.30        # pt-BR conservador (~3.3 chars/token); trocar por tokenizer na R4
+
+quality_filters:
+  case_insensitive: true
+  question_dependent_on_context:      # 51% do protocol_qa (STATE_F1 R4); só em instruction
+   patterns:
+     - '\b(?:o|no|do|neste|deste|nesse|desse|ao)\s+(?:trecho|texto|documento|artigo|resumo|par[aá]grafo)\b'
+     - '\b(?:a|na|da|nesta|desta|essa|esta)\s+(?:tabela|figura|se[cç][aã]o|p[aá]gina)\b'
+     - '\b(?:segundo|de acordo com|conforme)\s+(?:o|a)\s+(?:trecho|texto|documento|tabela)\b'
+   applies_to: [protocol_qa, procedimento, qa_biomedical]
+  meta_questions:                     # baixo valor: autoria, abreviaturas, referências
+   patterns:
+     - '\b(?:autores?|autoria|elaborad[oa]\s+por|quem\s+(?:escreveu|elaborou))\b'
+     - '\blista\s+de\s+(?:abreviaturas|siglas|refer[eê]ncias|figuras|tabelas)\b'
+     - '\b(?:refer[eê]ncias\s+bibliogr[aá]ficas|sum[aá]rio|[ií]ndice|agradecimentos|ficha\s+catalogr[aá]fica)\b'
+     - '\bquantas\s+p[aá]ginas\b'
+   applies_to: [protocol_qa]
+  empty_or_placeholder: ['^\s*$', '(?i)lorem ipsum', '\bTODO\b', '\.{4,}']
+  prescribing_in_output:              # P-040: nunca posologia fora do bloco de sugestão marcado
+    pattern: '\b\d+(?:[.,]\d+)?\s*(?:mg|mcg|µg|ml|ui)\b(?:\s*(?:/|por)\s*(?:kg|dia|dose))?'
+    exempt_task_types: [receita_sugestao]  # esta exige P040_MARKER (schemas.py)
+  require_p040_marker: {task_type: receita_sugestao, marker: "[SUGESTÃO — VALIDAÇÃO MÉDICA OBRIGATÓRIA]"}
+  language: pt-BR                     # qa_biomedical/qa_health em en: decisão no checkpoint (ver STATE)
+
+balance:
+  max_share: 0.4                      # teto por task_type sobre o total pós-filtros
+  method: downsample_random_seeded    # prioriza manter registros com mais tokens-úteis? não: aleatório determinístico
+  # Justificativa: pubmedqa = 1000/1804 = 55% (> 40%) e é inglês/biomédico; sem teto o modelo aprende
+  # o estilo yes/no do PQA-L e dilui pt-BR, laudos e protocolos. Com teto 0.4 sobre ~N pós-filtro,
+  # qa_biomedical é reduzido a ~40% do total (iterativo: recalcular após cortar até estabilizar).
+  # Opção alternativa no checkpoint: teto 0.3 ou excluir tasks com <20 registros do teto.
+  min_records_warning: 20             # task_type abaixo disso é sinalizado no relatório (faq_medico=1)
+
+split:
+  ratios: {train: 0.8, val: 0.1, test: 0.1}
+  group_key: source_doc               # sem vazamento: todo registro do mesmo doc no mesmo split
+  stratify_by: task_type
+  seed: 42
+  freeze_test_hash: true              # sha256 do test.jsonl registrado para a F10
+
+system_prompt: |
+  Você é um assistente de apoio à decisão clínica para profissionais de saúde, em português do Brasil.
+  Seu escopo é restrito a: protocolos e procedimentos internos, rascunho de laudos, resumo de condutas
+  e perguntas médicas educacionais. Recuse com cortesia pedidos fora desse escopo.
+  Você NUNCA prescreve nem decide: qualquer sugestão terapêutica é apenas uma sugestão e deve vir marcada
+  como "[SUGESTÃO — VALIDAÇÃO MÉDICA OBRIGATÓRIA]". Não informe posologia definitiva.
+  Baseie-se somente no contexto fornecido; se faltar informação, diga que não sabe. Não invente referências.
+  Não reproduza dados pessoais de pacientes (use os marcadores anonimizados, como [PACIENTE_1]).
+  Aviso: conteúdo educacional e de apoio; não substitui a avaliação e a responsabilidade do médico.
