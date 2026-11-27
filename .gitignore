@@ -38,3 +38,4 @@ backend/data/finetuning/raw/
 .pytest_cache/
 .coverage
 htmlcov/
+venv_f2/
