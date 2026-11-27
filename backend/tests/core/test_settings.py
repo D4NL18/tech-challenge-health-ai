@@ -7,7 +7,8 @@ Contrato (plano F0 0.1, ARCHITECTURE.md seção 6 e decisões do checkpoint F0):
     - Todos os campos têm default, então ``AssistantSettings(_env_file=None)`` funciona sem ambiente.
     - ``assistant_enabled`` é ``False`` por padrão.
     - ``llm_auth_mode`` aceita só ``"none"`` | ``"cloud_run_id_token"`` (default ``"none"``).
-    - ``gemini_fallback_model == "gemini-3.8-flash"`` (D13, ``pinned_model_id`` do scorecard).
+    - ``gemini_fallback_model == "gemini-4-hydrogen"`` (R5; antes "gemini-3.8-flash", hoje so juiz).
+      Os campos novos da R5 (politica de fallback, orcamentos, circuito) ficam em ``test_settings_fallback.py``.
     - ``exam_sla_days`` é ``int`` e ``rag_min_score`` é ``float``.
     - ``doctor_password`` não tem default inseguro (``None``) e não aparece em ``repr``/``str``.
     - ``doctor_username`` (PA-07): casa ``^[a-z][a-z0-9_-]{2,31}$`` e não casa nenhum
@@ -74,7 +75,8 @@ class TestDefaults:
         assert _isolated_settings().llm_auth_mode == "none"
 
     def test_gemini_fallback_model_is_pinned(self, clean_env):
-        assert _isolated_settings().gemini_fallback_model == "gemini-3.8-flash"
+        # R5 (F0 reaberta): o fallback e o Hydrogen; gemini-3.8-flash virou so juiz no scorecard.
+        assert _isolated_settings().gemini_fallback_model == "gemini-4-hydrogen"
 
     def test_doctor_password_has_no_insecure_default(self, clean_env):
         assert _isolated_settings().doctor_password is None
