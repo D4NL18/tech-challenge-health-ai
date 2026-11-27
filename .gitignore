@@ -39,3 +39,8 @@ backend/data/finetuning/raw/
 .coverage
 htmlcov/
 venv_f2/
+
+# F2: amostra de auditoria (contem texto) e cache de geracao nao sao versionados
+backend/data/finetuning/reports/audit_sample.jsonl
+backend/data/finetuning/.cache/
+backend/data/finetuning/processed/*.jsonl
