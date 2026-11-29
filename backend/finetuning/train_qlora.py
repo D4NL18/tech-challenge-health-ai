@@ -191,7 +191,7 @@ def attach_adapter(
     Anexa um adapter LoRA ao modelo base quantizado, permitindo reutilizar o mesmo modelo base
     em memória entre tentativas consecutivas da HPO.
     """
-    from peft import LoraConfig, get_peft_model  # Importação tardia
+    from peft import LoraConfig, PeftModel, get_peft_model  # Importação tardia
 
     peft_config = LoraConfig(
         r=lora_cfg.r,
@@ -202,7 +202,7 @@ def attach_adapter(
         bias="none",
         task_type="CAUSAL_LM",
     )
-    if hasattr(model, "add_adapter") and hasattr(model, "set_adapter"):
+    if isinstance(model, PeftModel):
         model.add_adapter(adapter_name, peft_config)
         model.set_adapter(adapter_name)
         return model
@@ -402,6 +402,31 @@ def _extract_eval_loss(trainer: Any, eval_metrics: Mapping[str, Any] | None) -> 
     return float("nan")
 
 
+def _resolve_gpu_batch_config(cfg: QLoRAConfig, *, smoke: bool = False) -> QLoRAConfig:
+    """Ajusta `(batch_size, grad_accum)` conforme a GPU detectada mantendo o batch efetivo."""
+    if smoke or not cfg.environment.batch_size_by_gpu:
+        return cfg
+    try:
+        import torch
+
+        if not torch.cuda.is_available():
+            return cfg
+        gpu_name = torch.cuda.get_device_name(0).upper().replace("-", " ")
+    except Exception:
+        return cfg
+
+    for key, profile in cfg.environment.batch_size_by_gpu.items():
+        tokens = key.upper().replace("_", " ").split()
+        if tokens and all(tok in gpu_name for tok in tokens):
+            if cfg.training.batch_size == profile.batch_size and cfg.training.grad_accum == profile.grad_accum:
+                return cfg
+            payload = cfg.model_dump()
+            payload["training"]["batch_size"] = profile.batch_size
+            payload["training"]["grad_accum"] = profile.grad_accum
+            return QLoRAConfig.model_validate(payload)
+    return cfg
+
+
 def train_once(
     cfg: QLoRAConfig,
     dataset: Any,
@@ -420,6 +445,7 @@ def train_once(
     Aceita `model` e `tokenizer` pré-carregados (para reuso em HPO) ou carrega via
     `build_model_and_tokenizer(cfg, smoke=smoke)`.
     """
+    cfg = _resolve_gpu_batch_config(cfg, smoke=smoke)
     _enforce_fp32_parity(cfg)
 
     resolved_run_id = run_id or datetime.now(timezone.utc).strftime("run_%Y%m%dT%H%M%SZ")
@@ -428,6 +454,9 @@ def train_once(
 
     if model is None or tokenizer is None:
         model, tokenizer = build_model_and_tokenizer(cfg, smoke=smoke)
+
+    if not smoke and not hasattr(model, "peft_config"):
+        model = attach_adapter(model, cfg.lora)
 
     resume_ckpt = resolve_resume_checkpoint(
         resolved_output,
