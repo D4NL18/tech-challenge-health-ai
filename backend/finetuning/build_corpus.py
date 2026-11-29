@@ -28,6 +28,7 @@ MANIFEST_VERSION: Final[str] = "1.0"
 MANIFEST_LICENSE: Final[str] = "mista (ver campo source de cada registro)"
 MANIFEST_SUFFIX: Final[str] = ".manifest.json"
 STATS_INDENT: Final[int] = 2
+BACKEND_ROOT: Final[Path] = Path(__file__).resolve().parents[1]
 
 
 @dataclass(frozen=True)
@@ -87,6 +88,14 @@ def build_corpus(sources: list[Path], out_path: Path, stats_path: Path) -> Corpu
     return stats
 
 
+def _within_backend(path: Path) -> Path:
+    """Resolve o caminho do CLI e exige que fique dentro de backend/ (evita path traversal)."""
+    resolved = (BACKEND_ROOT / path).resolve()
+    if not resolved.is_relative_to(BACKEND_ROOT):
+        raise ValueError(f"caminho fora de backend/: {path.name}")
+    return resolved
+
+
 def main(argv: list[str] | None = None) -> int:
     """CLI: consolida fontes em corpus_raw.jsonl."""
     parser = argparse.ArgumentParser(description="Consolida fontes JSONL do corpus")
@@ -95,7 +104,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--stats", type=Path, default=Path(DEFAULT_STATS))
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO)
-    build_corpus(args.sources, args.out, args.stats)
+    sources = [_within_backend(p) for p in args.sources]
+    build_corpus(sources, _within_backend(args.out), _within_backend(args.stats))
     return 0
 
 

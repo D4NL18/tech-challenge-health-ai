@@ -70,8 +70,11 @@ class TestSplit:
     def test_deterministic_and_seed_sensitive(self):
         def ids(s):
             return [[r.id for r in x] for x in s]
-        assert ids(self._split(42)[2]) == ids(self._split(42)[2])
-        assert ids(self._split(42)[2]) != ids(self._split(1)[2])
+        same_seed_a = ids(self._split(42)[2])
+        same_seed_b = ids(self._split(42)[2])
+        other_seed = ids(self._split(1)[2])
+        assert same_seed_a == same_seed_b
+        assert same_seed_a != other_seed
 
     def test_stratified_both_tasks_in_each_split(self):
         _, _, splits = self._split()

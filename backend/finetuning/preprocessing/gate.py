@@ -40,7 +40,7 @@ _G2_CONTEXT_RE: Final[re.Pattern[str]] = re.compile(
 _G3_PATTERNS: Final[tuple[re.Pattern[str], ...]] = (
     EMAIL_PATTERN,
     re.compile(r"(?<![\w.])@[A-Za-z_][\w.]{2,}"),
-    re.compile(r"\bhttps?://[^\s/@]*:[^\s/@]*@", re.IGNORECASE),
+    re.compile(r"\bhttps?://[^\s/@:]*:[^\s/@]*@", re.IGNORECASE),
     re.compile(r"[?&](?:cpf|nome|email|paciente|id_paciente|token|user|usuario)=", re.IGNORECASE),
 )
 _G6_RE: Final[re.Pattern[str]] = re.compile(

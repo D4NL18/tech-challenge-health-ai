@@ -57,7 +57,9 @@ class TestDedupeNear:
 
     def test_deterministic(self):
         rs = [rec(i) for i in range(5)]
-        assert [r.id for r in dedupe_near(rs, 0.9)] == [r.id for r in dedupe_near(rs, 0.9)]
+        first = [r.id for r in dedupe_near(rs, 0.9)]
+        second = [r.id for r in dedupe_near(list(rs), 0.9)]
+        assert first == second
 
 
 class TestQualityFilters:
