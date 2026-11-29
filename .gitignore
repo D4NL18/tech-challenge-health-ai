@@ -44,3 +44,6 @@ venv_f2/
 backend/data/finetuning/reports/audit_sample.jsonl
 backend/data/finetuning/.cache/
 backend/data/finetuning/processed/*.jsonl
+
+# Bundle temporario para upload no Google Drive do Colab (F3)
+backend/data/finetuning/colab_drive_bundle/

@@ -445,6 +445,41 @@ def _cli_verify_env(args: argparse.Namespace) -> None:
     print(json.dumps(payload, indent=2))
 
 
+def pull_dataset_from_drive(
+    drive_dir: str | Path,
+    local_dir: str | Path,
+    hpo_cfg: HPOConfig,
+) -> Path:
+    """Copia o dataset F2 aprovado de uma pasta do Google Drive para o disco local (fail-closed)."""
+    source = Path(drive_dir)
+    if not source.is_dir():
+        raise FileNotFoundError(
+            f"Pasta do dataset não encontrada no Google Drive: {source}. "
+            "Faça upload de colab_drive_bundle/ para essa pasta no Drive."
+        )
+    if (source / "test.jsonl").exists():
+        raise ValueError(
+            "Bloqueio fail-closed: test.jsonl nunca pode estar na pasta do Google Drive do Colab."
+        )
+
+    manifest_path = source / "approval_manifest.json"
+    if not manifest_path.is_file():
+        raise FileNotFoundError(f"approval_manifest.json ausente em {source}")
+
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    validate_dataset_approval(manifest, hpo_cfg)
+
+    target = Path(local_dir)
+    target.mkdir(parents=True, exist_ok=True)
+    for filename in ("train.jsonl", "val.jsonl", "data_quality_report.json", "approval_manifest.json"):
+        src_file = source / filename
+        if not src_file.is_file():
+            raise FileNotFoundError(f"Arquivo obrigatório ausente no Drive: {src_file}")
+        shutil.copy2(src_file, target / filename)
+
+    return target
+
+
 def _cli_pull_dataset(args: argparse.Namespace) -> None:
     """Subcomando CLI: baixa dataset privado do HF Hub e valida aprovação fail-closed."""
     hpo_cfg = load_hpo_config(args.hpo_config)
@@ -455,6 +490,17 @@ def _cli_pull_dataset(args: argparse.Namespace) -> None:
         revision=args.revision,
     )
     print(f"Dataset F2 validado e baixado em: {target}")
+
+
+def _cli_pull_dataset_drive(args: argparse.Namespace) -> None:
+    """Subcomando CLI: copia dataset F2 do Google Drive e valida aprovação fail-closed."""
+    hpo_cfg = load_hpo_config(args.hpo_config)
+    target = pull_dataset_from_drive(
+        drive_dir=args.drive_dir,
+        local_dir=args.local_dir,
+        hpo_cfg=hpo_cfg,
+    )
+    print(f"Dataset F2 validado e copiado do Drive para: {target}")
 
 
 def _cli_restore_study(args: argparse.Namespace) -> None:
@@ -508,6 +554,14 @@ def _build_parser() -> argparse.ArgumentParser:
     p_pull.add_argument("--hpo-config", default="finetuning/config/hpo_config.yaml")
     p_pull.add_argument("--revision", default=None)
     p_pull.set_defaults(func=_cli_pull_dataset)
+
+    p_pull_drive = sub.add_parser(
+        "pull-dataset-drive", help="Copia e valida dataset F2 a partir do Google Drive"
+    )
+    p_pull_drive.add_argument("--drive-dir", required=True)
+    p_pull_drive.add_argument("--local-dir", required=True)
+    p_pull_drive.add_argument("--hpo-config", default="finetuning/config/hpo_config.yaml")
+    p_pull_drive.set_defaults(func=_cli_pull_dataset_drive)
 
     p_restore = sub.add_parser("restore-study", help="Restaura estudo Optuna para disco local")
     p_restore.add_argument("--local-dir", required=True)
