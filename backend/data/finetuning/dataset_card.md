@@ -20,7 +20,7 @@ Pseudonimos em rotulos (`[PACIENTE_n]`...); `PAC-NNN`, UF e pais sao preservados
 
 ## Limitacoes
 - Fontes publicas em ingles (pubmedqa, medquad) sofrem descarte pelo G5; ha vies para textos sem nomes.
-- Sinteticos sao tratados sem salvo-conduto; faq_medico tem poucos registros (apenas sinalizado).
+- Sinteticos sao tratados sem salvo-conduto; todos os estratos superam o minimo de 20 registros (`procedimento` e o menor, com 65).
 - Conteudo educacional e de apoio; nao substitui avaliacao medica (P-040).
 
 ## Integridade
