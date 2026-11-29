@@ -296,6 +296,7 @@ def build_trainer(
     output_dir: str | Path,
     callbacks: Sequence[Any] | None = None,
     smoke: bool = False,
+    max_steps: int | None = None,
 ) -> Any:
     """
     Constrói um `SFTTrainer` configurado com fp32 travado (ADR-001), packing e early stopping.
@@ -342,8 +343,12 @@ def build_trainer(
             packing=False,
         )
     else:
+        extra_steps_kwargs: dict[str, Any] = {}
+        if max_steps is not None and max_steps > 0:
+            extra_steps_kwargs["max_steps"] = int(max_steps)
         sft_args = SFTConfig(
             **common_kwargs,
+            **extra_steps_kwargs,
             num_train_epochs=cfg.training.epochs,
             per_device_train_batch_size=cfg.training.batch_size,
             per_device_eval_batch_size=cfg.training.batch_size,
@@ -396,6 +401,7 @@ def train_once(
     model: Any | None = None,
     tokenizer: Any | None = None,
     run_id: str | None = None,
+    max_steps: int | None = None,
 ) -> RunResult:
     """
     Executa um ciclo completo de treino + avaliação e salva o adapter resultante.
@@ -424,6 +430,7 @@ def train_once(
         output_dir=resolved_output,
         callbacks=callbacks,
         smoke=smoke,
+        max_steps=max_steps,
     )
 
     started_at = time.perf_counter()
@@ -569,6 +576,32 @@ def _build_cli_parser() -> argparse.ArgumentParser:
         help="Identificador do run (default: timestamp UTC).",
     )
     parser.add_argument(
+        "--candidate",
+        "--candidate-id",
+        dest="candidate_id",
+        type=str,
+        default=None,
+        help="Identificador do candidato no pool de hpo_config.yaml (sobrescreve base_model).",
+    )
+    parser.add_argument(
+        "--hpo-config",
+        type=Path,
+        default=Path("finetuning/config/hpo_config.yaml"),
+        help="Caminho para hpo_config.yaml (usado quando --candidate é informado).",
+    )
+    parser.add_argument(
+        "--max-steps",
+        type=int,
+        default=None,
+        help="Limita o número de passos de treino (ex.: 20 para parity_smoke).",
+    )
+    parser.add_argument(
+        "--seed",
+        type=int,
+        default=None,
+        help="Sobrescreve a semente aleatória do treino.",
+    )
+    parser.add_argument(
         "--smoke",
         action="store_true",
         help="Executa smoke em CPU com tiny-random-LlamaForCausalLM (2 passos, sem quantização).",
@@ -580,6 +613,18 @@ def main(argv: Sequence[str] | None = None) -> int:
     """Ponto de entrada CLI do treino QLoRA."""
     args = _build_cli_parser().parse_args(argv)
     cfg = load_qlora_config(args.config)
+    if args.candidate_id or args.seed is not None:
+        payload = cfg.model_dump()
+        if args.candidate_id:
+            from finetuning.config import load_hpo_config
+
+            hpo_cfg = load_hpo_config(args.hpo_config)
+            if args.candidate_id not in hpo_cfg.pool:
+                raise ValueError(f"candidate_id desconhecido no pool: {args.candidate_id!r}")
+            payload["base_model"] = hpo_cfg.pool[args.candidate_id].hf_id
+        if args.seed is not None:
+            payload["training"]["seed"] = int(args.seed)
+        cfg = QLoRAConfig.model_validate(payload)
 
     if args.smoke:
         smoke_records = [
@@ -599,6 +644,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         output_dir=args.output_dir,
         smoke=args.smoke,
         run_id=args.run_id,
+        max_steps=args.max_steps,
     )
     env_record = TrainingEnvironmentRecord(
         kind="local",

@@ -428,8 +428,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     from finetuning import data_module, train_qlora  # noqa: PLC0415
 
     splits = data_module.load_splits(base_cfg.paths.data_dir)
+    val_records = splits.get("val", splits.get("validation", []))
     hpo_eval_ds, selection_ds = data_module.split_val(
-        splits["validation"],
+        val_records,
         eval_subset_size=hpo_cfg.proxy.eval_subset_size,
         seed=hpo_cfg.seed,
     )
@@ -446,7 +447,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             base_cfg=base_cfg,
             candidate_id=args.candidate_id,
             model_cache={"model": model, "tokenizer": tokenizer},
-            proxy_ds={"train": proxy_train_ds, "validation": hpo_eval_ds},
+            proxy_ds={"train": proxy_train_ds, "val": hpo_eval_ds},
             storage_url=args.storage_url,
             output_dir=args.output_dir,
             n_trials=args.n_trials,
@@ -459,7 +460,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         del params
         run_res = train_qlora.train_once(
             cfg=trial_cfg,
-            dataset={"train": splits["train"], "validation": selection_ds},
+            dataset={"train": splits["train"], "val": selection_ds},
             run_id=f"{args.candidate_id}-{run_id}",
         )
         return {

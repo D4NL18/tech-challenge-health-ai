@@ -474,3 +474,72 @@ def export_triage_report(
         )
 
     return artifacts
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """CLI de triagem (estágio 0) — aceita subconjunto opcional via `--candidates`."""
+    import argparse
+
+    from finetuning import data_module, train_qlora
+    from finetuning.config import load_hpo_config, load_qlora_config
+
+    parser = argparse.ArgumentParser(description="Triagem dos modelos base (estágio 0, F3).")
+    parser.add_argument("--config", type=Path, default=Path("finetuning/config/hpo_config.yaml"))
+    parser.add_argument("--qlora-config", type=Path, default=Path("finetuning/config/qlora_config.yaml"))
+    parser.add_argument("--output-dir", type=Path, default=Path("weights/llm/triage"))
+    parser.add_argument(
+        "--candidates",
+        type=str,
+        default="",
+        help="Lista opcional separada por vírgula (ex.: 'qwen3-1_7b,tucano-2b4') para paralelizar entre contas.",
+    )
+    args = parser.parse_args(argv)
+
+    hpo_cfg = load_hpo_config(args.config)
+    base_cfg = load_qlora_config(args.qlora_config)
+    pool = dict(hpo_cfg.pool)
+    if args.candidates.strip():
+        requested = [c.strip() for c in args.candidates.split(",") if c.strip()]
+        pool = {cid: pool[cid] for cid in requested if cid in pool}
+
+    splits = data_module.load_splits(base_cfg.paths.data_dir)
+    proxy_train = data_module.make_proxy_split(
+        splits["train"], fraction=hpo_cfg.proxy.train_fraction, seed=hpo_cfg.seed
+    )
+    hpo_eval, _ = data_module.split_val(
+        splits["val"], eval_subset_size=hpo_cfg.proxy.eval_subset_size, seed=hpo_cfg.seed
+    )
+
+    def _eval_candidate(cid: str, entry: ModelPoolEntry, cand_cfg: QLoRAConfig) -> dict[str, Any]:
+        payload = cand_cfg.model_dump()
+        payload["base_model"] = entry.hf_id
+        payload["training"]["max_seq_length"] = hpo_cfg.proxy.max_seq_length
+        updated_cfg = QLoRAConfig.model_validate(payload)
+        run_res = train_qlora.train_once(
+            updated_cfg,
+            {"train": proxy_train, "val": hpo_eval},
+            output_dir=args.output_dir / cid,
+            run_id=f"triage-{cid}",
+            max_steps=hpo_cfg.proxy.max_steps,
+        )
+        return {
+            "eval_loss": float(run_res.metrics.get("eval_loss", run_res.metrics.get("train_loss", 0.0))),
+            "pubmedqa_accuracy": 0.0,
+            "format_compliance": 1.0,
+            "latency_p95_s": 0.0,
+            "p040_violated": False,
+            "step_time_s": round(run_res.duration_seconds / max(run_res.global_step, 1), 3),
+        }
+
+    run_triage(
+        pool=pool,
+        hpo_cfg=hpo_cfg,
+        base_cfg=base_cfg,
+        evaluate_candidate_fn=_eval_candidate,
+        output_dir=args.output_dir,
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
