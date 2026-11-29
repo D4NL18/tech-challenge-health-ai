@@ -1,0 +1,142 @@
+# ==================================================================================================
+# Configuração congelada de Triagem e HPO Optuna (F3, D1, D12, ADR-001 Adendo 1/2)
+# ==================================================================================================
+pool:
+  llama32-1b:
+    hf_id: "meta-llama/Llama-3.2-1B-Instruct"
+    license: "llama3.2"
+    gated: true
+    enable_thinking: null
+    merge_system_into_user: false
+  qwen25-1_5b:
+    hf_id: "Qwen/Qwen2.5-1.5B-Instruct"
+    license: "apache-2.0"
+    gated: false
+    enable_thinking: null
+    merge_system_into_user: false
+  qwen3-1_7b:
+    hf_id: "Qwen/Qwen3-1.7B"
+    license: "apache-2.0"
+    gated: false
+    enable_thinking: false
+    merge_system_into_user: false
+  gemma3-1b:
+    hf_id: "google/gemma-3-1b-it"
+    license: "gemma"
+    gated: true
+    enable_thinking: null
+    merge_system_into_user: true
+  tucano-2b4:
+    hf_id: "TucanoBR/Tucano-2b4-Instruct"
+    license: "apache-2.0"
+    gated: false
+    enable_thinking: null
+    merge_system_into_user: false
+
+search_space:
+  learning_rate:
+    type: "log_uniform"
+    low: 5.0e-5
+    high: 5.0e-4
+  lora_r:
+    type: "categorical"
+    choices: [8, 16, 32, 64]
+  lora_alpha_ratio:
+    type: "categorical"
+    choices: [1, 2]
+  use_rslora:
+    type: "categorical"
+    choices: [false, true]
+  lora_dropout:
+    type: "categorical"
+    choices: [0.0, 0.05, 0.1]
+  target_modules:
+    type: "categorical"
+    choices: ["attn", "all-linear"]
+  warmup_ratio:
+    type: "uniform"
+    low: 0.0
+    high: 0.1
+  lr_scheduler_type:
+    type: "categorical"
+    choices: ["cosine", "linear"]
+  weight_decay:
+    type: "categorical"
+    choices: [0.0, 0.01]
+  neftune_noise_alpha:
+    type: "categorical"
+    choices: [0, 5]
+
+warm_start_trials:
+  - learning_rate: 2.0e-4
+    lora_r: 16
+    lora_alpha_ratio: 2
+    use_rslora: false
+    lora_dropout: 0.05
+    target_modules: "all-linear"
+    warmup_ratio: 0.05
+    lr_scheduler_type: "cosine"
+    weight_decay: 0.01
+    neftune_noise_alpha: 0
+  - learning_rate: 1.0e-4
+    lora_r: 8
+    lora_alpha_ratio: 2
+    use_rslora: false
+    lora_dropout: 0.1
+    target_modules: "attn"
+    warmup_ratio: 0.05
+    lr_scheduler_type: "cosine"
+    weight_decay: 0.01
+    neftune_noise_alpha: 0
+  - learning_rate: 1.5e-4
+    lora_r: 32
+    lora_alpha_ratio: 2
+    use_rslora: true
+    lora_dropout: 0.05
+    target_modules: "all-linear"
+    warmup_ratio: 0.05
+    lr_scheduler_type: "cosine"
+    weight_decay: 0.01
+    neftune_noise_alpha: 5
+
+n_trials: 16
+timeout_hours: 6.0
+
+proxy:
+  train_fraction: 0.30
+  max_seq_length: 512
+  max_steps: 120
+  eval_steps: 30
+  eval_subset_size: 100
+
+stage2:
+  top_k: 3
+  score_weights:
+    eval_loss: 0.4
+    pubmedqa_accuracy: 0.3
+    format_compliance: 0.3
+  tie_break_tolerance_pct: 1.0
+  tie_breaker: "min_lora_r"
+  p040_eliminatory: true
+  pubmedqa_eval_max_samples: 35
+  format_eval_max_samples: 18
+
+triage:
+  max_latency_s: 45.0
+  tie_margin: 2.0
+  max_finalists: 3
+  cpu_threads: 4
+
+parity_smoke_tolerance_pct: 2.0
+quantization_parity_tolerance_pct: 5.0
+colab_ai_features_disabled_required: true
+
+dataset_approval:
+  require_pii_gate_passed: true
+  require_dpo_audit_approved: true
+  test_sha256: "de8f21a626017a7a50f6b9fc18bd4d6fd948ed738b9b00d48f54f55c2267b32e"
+
+storage_url: "sqlite:///weights/llm/hpo/{candidate_id}/optuna.db"
+study_name: "hpo-{candidate_id}"
+seed: 42
+
