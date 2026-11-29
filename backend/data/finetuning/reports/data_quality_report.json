@@ -1,71 +1,71 @@
 {
-  "audit_sample_size": 177,
+  "audit_sample_size": 375,
   "audit_seed": 20261127,
   "by_source": {
     "medquad": 111,
-    "pubmedqa": 130,
-    "synthetic_mammography_report": 15,
-    "synthetic_physician_faq": 6,
-    "synthetic_prescription_suggestion": 5,
-    "synthetic_procedure": 4,
-    "synthetic_protocol_qa": 54
+    "pubmedqa": 564,
+    "synthetic_mammography_report": 90,
+    "synthetic_pelvic_ultrasound_report": 35,
+    "synthetic_physician_faq": 156,
+    "synthetic_prescription_suggestion": 104,
+    "synthetic_procedure": 65,
+    "synthetic_protocol_qa": 285
   },
   "by_split_task_type": {
     "test": {
-      "faq_medico": 1,
-      "laudo": 2,
-      "procedimento": 1,
-      "protocol_qa": 9,
-      "qa_biomedical": 13,
+      "faq_medico": 7,
+      "laudo": 13,
+      "procedimento": 7,
+      "protocol_qa": 63,
+      "qa_biomedical": 57,
       "qa_health": 11,
-      "receita_sugestao": 1
+      "receita_sugestao": 11
     },
     "train": {
-      "faq_medico": 4,
-      "laudo": 11,
-      "procedimento": 2,
-      "protocol_qa": 31,
-      "qa_biomedical": 104,
+      "faq_medico": 57,
+      "laudo": 99,
+      "procedimento": 51,
+      "protocol_qa": 165,
+      "qa_biomedical": 450,
       "qa_health": 89,
-      "receita_sugestao": 3
+      "receita_sugestao": 82
     },
     "val": {
-      "faq_medico": 1,
-      "laudo": 2,
-      "procedimento": 1,
-      "protocol_qa": 14,
-      "qa_biomedical": 13,
+      "faq_medico": 92,
+      "laudo": 13,
+      "procedimento": 7,
+      "protocol_qa": 57,
+      "qa_biomedical": 57,
       "qa_health": 11,
-      "receita_sugestao": 1
+      "receita_sugestao": 11
     }
   },
   "by_task_type": {
-    "faq_medico": 6,
-    "laudo": 15,
-    "procedimento": 4,
-    "protocol_qa": 54,
-    "qa_biomedical": 130,
+    "faq_medico": 156,
+    "laudo": 125,
+    "procedimento": 65,
+    "protocol_qa": 285,
+    "qa_biomedical": 564,
     "qa_health": 111,
-    "receita_sugestao": 5
+    "receita_sugestao": 104
   },
   "discard_rate_by_source": {
     "medquad": 0.3393,
-    "pubmedqa": 0.87,
-    "synthetic_mammography_report": 0.85,
-    "synthetic_pelvic_ultrasound_report": 1.0,
+    "pubmedqa": 0.436,
+    "synthetic_mammography_report": 0.4,
+    "synthetic_pelvic_ultrasound_report": 0.7667,
     "synthetic_physician_faq": 0.0,
-    "synthetic_prescription_suggestion": 0.95,
-    "synthetic_procedure": 0.96,
-    "synthetic_protocol_qa": 0.7702
+    "synthetic_prescription_suggestion": 0.48,
+    "synthetic_procedure": 0.675,
+    "synthetic_protocol_qa": 0.0172
   },
   "discards_by_reason": {
-    "balanceamento_max_share": 865,
-    "duplicata_exata": 198,
-    "duplicata_quase_exata": 194,
+    "balanceamento_max_share": 431,
+    "duplicata_exata": 12,
+    "duplicata_quase_exata": 420,
     "excede_orcamento_tokens": 34,
-    "filtro_context_dependent_question": 176,
-    "filtro_dosage_outside_receita": 6,
-    "pii_residual": 11
+    "filtro_dosage_outside_receita": 4,
+    "pii_residual": 3
   },
   "discards_by_source_task_reason": {
     "medquad": {
@@ -76,73 +76,53 @@
     },
     "pubmedqa": {
       "qa_biomedical": {
-        "balanceamento_max_share": 865,
+        "balanceamento_max_share": 431,
         "filtro_dosage_outside_receita": 4,
         "pii_residual": 1
       }
     },
     "synthetic_mammography_report": {
       "laudo": {
-        "duplicata_exata": 4,
-        "duplicata_quase_exata": 81
+        "duplicata_quase_exata": 60
       }
     },
     "synthetic_pelvic_ultrasound_report": {
       "laudo": {
-        "duplicata_exata": 12,
-        "duplicata_quase_exata": 77,
-        "filtro_dosage_outside_receita": 2,
-        "pii_residual": 9
+        "duplicata_quase_exata": 115
       }
     },
     "synthetic_prescription_suggestion": {
       "receita_sugestao": {
-        "duplicata_exata": 90,
-        "duplicata_quase_exata": 5
+        "duplicata_exata": 6,
+        "duplicata_quase_exata": 90
       }
     },
     "synthetic_procedure": {
       "procedimento": {
-        "duplicata_exata": 92,
-        "duplicata_quase_exata": 4
+        "duplicata_exata": 6,
+        "duplicata_quase_exata": 129
       }
     },
     "synthetic_protocol_qa": {
       "protocol_qa": {
-        "duplicata_quase_exata": 4,
-        "filtro_context_dependent_question": 176,
-        "pii_residual": 1
+        "duplicata_quase_exata": 3,
+        "pii_residual": 2
       }
     }
   },
-  "gate_alerts": [
-    {
-      "gate_code": "G5",
-      "limit": 0.02,
-      "rate": 0.09,
-      "source": "synthetic_pelvic_ultrasound_report"
-    }
-  ],
-  "input_total": 1809,
+  "gate_alerts": [],
+  "input_total": 2314,
   "min_records_warning": {
-    "task_types": [
-      "faq_medico",
-      "laudo",
-      "procedimento",
-      "receita_sugestao"
-    ],
+    "task_types": [],
     "threshold": 20
   },
-  "output_total": 325,
+  "output_total": 1410,
   "pii_residual_descartada": {
     "pubmedqa": {
       "G2": 1
     },
-    "synthetic_pelvic_ultrasound_report": {
-      "G5": 9
-    },
     "synthetic_protocol_qa": {
-      "G5": 1
+      "G5": 2
     }
   },
   "pii_substituida": {
@@ -154,59 +134,62 @@
       "DATA": 7,
       "ID": 4,
       "IP": 1,
-      "LOCAL": 3155,
+      "LOCAL": 3152,
       "PLACA": 1
     },
     "synthetic_mammography_report": {
-      "CPF": 11,
-      "DATA": 11,
-      "EMAIL": 11,
-      "ENDERECO": 11,
-      "PACIENTE": 11,
-      "TELEFONE": 11
+      "CPF": 20,
+      "DATA": 20,
+      "EMAIL": 20,
+      "ENDERECO": 20,
+      "LOCAL": 177,
+      "PACIENTE": 20,
+      "TELEFONE": 20
     },
     "synthetic_pelvic_ultrasound_report": {
-      "CPF": 11,
-      "DATA": 11,
-      "EMAIL": 11,
-      "ENDERECO": 11,
-      "LOCAL": 100,
-      "PACIENTE": 11,
-      "TELEFONE": 11
+      "CPF": 15,
+      "DATA": 15,
+      "EMAIL": 15,
+      "ENDERECO": 15,
+      "LOCAL": 51,
+      "PACIENTE": 15,
+      "TELEFONE": 15
     },
     "synthetic_physician_faq": {
       "AUTOR": 5,
-      "LOCAL": 9,
-      "PACIENTE": 1
+      "LOCAL": 22
     },
     "synthetic_prescription_suggestion": {
-      "CPF": 13,
-      "DATA": 13,
-      "EMAIL": 13,
-      "ENDERECO": 13,
-      "PACIENTE": 13,
-      "TELEFONE": 13
+      "CPF": 20,
+      "DATA": 20,
+      "EMAIL": 20,
+      "ENDERECO": 20,
+      "LOCAL": 12,
+      "PACIENTE": 35,
+      "TELEFONE": 20
     },
     "synthetic_procedure": {
-      "CPF": 11,
-      "DATA": 11,
-      "EMAIL": 11,
-      "ENDERECO": 11,
-      "LOCAL": 19,
-      "PACIENTE": 11,
-      "TELEFONE": 11
+      "CPF": 22,
+      "DATA": 22,
+      "EMAIL": 22,
+      "ENDERECO": 22,
+      "LOCAL": 83,
+      "PACIENTE": 27,
+      "TELEFONE": 22
     },
     "synthetic_protocol_qa": {
-      "AUTOR": 3,
-      "LOCAL": 166,
-      "PACIENTE": 24
+      "AUTOR": 1,
+      "DATA": 1,
+      "IDADE": 2,
+      "LOCAL": 178,
+      "PACIENTE": 23
     }
   },
   "seed": 42,
   "split_counts": {
-    "test": 38,
-    "train": 244,
-    "val": 43
+    "test": 169,
+    "train": 993,
+    "val": 248
   },
-  "test_sha256": "8dda61300fb6f7a694972a4428524272d20c30125bea302537d03e40dd441d31"
+  "test_sha256": "de8f21a626017a7a50f6b9fc18bd4d6fd948ed738b9b00d48f54f55c2267b32e"
 }

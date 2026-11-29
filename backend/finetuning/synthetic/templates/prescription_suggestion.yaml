@@ -8,20 +8,87 @@ status_inicial: PENDENTE_VALIDACAO_MEDICA
 instruction_variants:
   - "Elabore uma sugestão terapêutica educacional para o quadro descrito, sujeita à validação médica."
   - "Sugira opções de manejo a serem avaliadas pelo médico para o caso abaixo."
+  - "Apresente alternativas terapêuticas educacionais e cuidados de segurança para análise médica do quadro clínico informado."
+  - "Redija uma proposta de manejo inicial pendente de validação médica para a situação clínica abaixo."
+  - "Liste possibilidades terapêuticas e pontos de vigilância a serem revisados pelo médico assistente."
+  - "Estruture uma sugestão de conduta farmacológica ou não farmacológica para validação do profissional responsável."
+  - "Com base no cenário clínico informado, organize opções terapêuticas de apoio à decisão sem prescrever posologia."
+  - "Monte um rascunho de sugestão terapêutica sinalizando obrigatoriamente a pendência de aprovação médica."
+contextos_clinicos:
+  - "paciente em acompanhamento ambulatorial regular"
+  - "primeira consulta especializada após confirmação diagnóstica"
+  - "reavaliação após resposta parcial às medidas iniciais"
+  - "paciente com necessidade de revisar interações medicamentosas e comorbidades"
+  - "avaliação conjunta com equipe multidisciplinar de saúde da mulher"
 cenarios:
-  - {quadro: "SOP com ciclos irregulares e hirsutismo", classe_sugerida: "anticoncepcional combinado ou antiandrogênico, a critério médico", cuidados: "Avaliar contraindicações (tromboembolismo, enxaqueca com aura) e interações"}
-  - {quadro: "SOP com resistência insulínica", classe_sugerida: "metformina e mudança de estilo de vida, a critério médico", cuidados: "Avaliar função renal e tolerância gastrointestinal"}
-  - {quadro: "Câncer de mama receptor hormonal positivo, pós-menopausa", classe_sugerida: "terapia endócrina (ex.: inibidor de aromatase) conforme definição oncológica", cuidados: "Monitorar saúde óssea e efeitos adversos"}
-  - {quadro: "Câncer de mama receptor hormonal positivo, pré-menopausa", classe_sugerida: "terapia endócrina (ex.: tamoxifeno) conforme definição oncológica", cuidados: "Avaliar risco tromboembólico e interações medicamentosas"}
-  - {quadro: "Mastalgia cíclica", classe_sugerida: "medidas não farmacológicas e analgesia simples, a critério médico", cuidados: "Excluir causa orgânica antes de tratar"}
+  - {quadro: "SOP com ciclos irregulares e hirsutismo em paciente sem desejo gestacional", classe_sugerida: "anticoncepcional hormonal combinado de baixa dose ou associação com antiandrogênico, a critério médico", cuidados: "Avaliar contraindicações cardiovasculares, risco de tromboembolismo venoso, enxaqueca com aura e tabagismo"}
+  - {quadro: "SOP com resistência insulínica e intolerância à glicose", classe_sugerida: "sensibilizador de insulina (metformina) associado a intervenção estruturada de estilo de vida, a critério médico", cuidados: "Avaliar função renal, níveis de vitamina B12 em uso prolongado e tolerância gastrointestinal"}
+  - {quadro: "SOP com anovulação crônica e desejo de gestação", classe_sugerida: "indução de ovulação de primeira linha (letrozol) associada à otimização metabólica, conforme avaliação especializada", cuidados: "Confirmar exclusão de gestação prévia, avaliar reserva ovariana e monitorar risco de gestação múltipla"}
+  - {quadro: "SOP com acne inflamatória androgênica persistente", classe_sugerida: "terapia hormonal combinada e eventual bloqueador de receptor androgênico (espironolactona) com medidas tópicas, a critério médico", cuidados: "Exigir contracepção eficaz se houver antiandrogênico pelo risco de teratogenicidade e monitorar potássio sérico"}
+  - {quadro: "SOP associada a dislipidemia e risco cardiometabólico elevado", classe_sugerida: "mudança intensiva de estilo de vida, rastreamento lipídico periódico e eventual hipolipemiante conforme estratificação de risco médico", cuidados: "Reavaliar perfil lipídico, pressão arterial e glicemia de jejum regularmente"}
+  - {quadro: "SOP com amenorreia prolongada e risco de hiperplasia endometrial", classe_sugerida: "proteção endometrial cíclica com progestagênio ou dispositivo intrauterino liberador de levonorgestrel, a critério médico", cuidados: "Investigar espessamento endometrial por ultrassonografia antes de iniciar esquema hormonal"}
+  - {quadro: "SOP em adolescente com ciclos irregulares persistentes", classe_sugerida: "medidas comportamentais, atividade física regular e avaliação criteriosa de contraceptivo combinado quando indicado pelo especialista", cuidados: "Evitar rotulagem precoce sem critérios completos e monitorar crescimento, saúde óssea e impacto psicossocial"}
+  - {quadro: "Câncer de mama receptor hormonal positivo em paciente pós-menopausa", classe_sugerida: "terapia endócrina adjuvante com inibidor de aromatase (anastrozol, letrozol ou exemestano) conforme definição oncológica", cuidados: "Monitorar densidade mineral óssea, perfil lipídico e sintomas osteoarticulares"}
+  - {quadro: "Câncer de mama receptor hormonal positivo em paciente pré-menopausa de risco baixo", classe_sugerida: "terapia endócrina adjuvante com modulador seletivo do receptor de estrogênio (tamoxifeno) conforme definição oncológica", cuidados: "Avaliar risco tromboembólico, vigilância de sangramento uterino anormal e interações com inibidores de CYP2D6"}
+  - {quadro: "Câncer de mama receptor hormonal positivo em pré-menopausa de alto risco", classe_sugerida: "supressão da função ovariana associada a inibidor de aromatase ou tamoxifeno, conforme protocolo oncológico", cuidados: "Monitorar sintomas vasomotores intensos, saúde óssea e adesão terapêutica"}
+  - {quadro: "Câncer de mama HER2 positivo em estágio inicial", classe_sugerida: "terapia sistêmica direcionada anti-HER2 (trastuzumabe, eventualmente combinada a pertuzumabe) integrada à quimioterapia oncológica", cuidados: "Monitorar fração de ejeção ventricular esquerda por ecocardiograma seriado devido ao risco de cardiotoxicidade"}
+  - {quadro: "Câncer de mama triplo-negativo em estágio inicial localmente avançado", classe_sugerida: "esquema quimioterápico neoadjuvante combinado e avaliação de imunoterapia segundo estadiamento oncológico", cuidados: "Acompanhar toxicidade hematológica, neuropatia periférica e eventos adversos imunomediados"}
+  - {quadro: "Sintomas vasomotores (fogachos) em usuária de tamoxifeno", classe_sugerida: "medidas comportamentais e opção não hormonal (venlafaxina ou gabapentina) sem interferência relevante na CYP2D6, a critério médico", cuidados: "Evitar inibidores potentes da CYP2D6 (como paroxetina e fluoxetina) que reduzem o metabólito ativo do tamoxifeno"}
+  - {quadro: "Artralgia e rigidez matinal induzidas por inibidor de aromatase", classe_sugerida: "exercício físico supervisionado, analgesia simples, acupuntura ou troca de agente endócrino conforme avaliação oncológica", cuidados: "Descartar causas reumatológicas secundárias e reforçar estratégias de adesão ao tratamento"}
+  - {quadro: "Prevenção de perda de massa óssea em uso de inibidor de aromatase", classe_sugerida: "adequação de cálcio e vitamina D, exercícios resistidos e eventual terapia antirreabsortiva (bisfosfonato ou denosumabe), a critério médico", cuidados: "Avaliar função renal, calcemia e saúde odontológica prévia pelo risco de osteonecrose de mandíbula"}
+  - {quadro: "Síndrome geniturinária da menopausa em sobrevivente de câncer de mama", classe_sugerida: "hidratantes vaginais não hormonais e lubrificantes à base de água como primeira linha, a critério médico", cuidados: "Evitar terapia hormonal sistêmica e discutir qualquer terapia local com a equipe oncológica"}
+  - {quadro: "Náuseas e vômitos antecipatórios ou agudos durante quimioterapia mamária", classe_sugerida: "profilaxia antiemética estratificada pelo potencial emetogênico (antagonistas 5-HT3, corticoide ou antagonista NK1), conforme protocolo oncológico", cuidados: "Avaliar intervalo QT, glicemia e constipação associada aos antieméticos"}
+  - {quadro: "Fadiga persistente relacionada ao tratamento oncológico de mama", classe_sugerida: "programa graduado de atividade física aeróbica e resistida, higiene do sono e manejo de causas reversíveis, a critério médico", cuidados: "Investigar anemia, hipotireoidismo, dor não controlada e transtornos do humor antes de atribuir exclusivamente ao tratamento"}
+  - {quadro: "Dor neuropática crônica pós-cirurgia mamária", classe_sugerida: "reabilitação fisioterapêutica e moduladores de dor neuropática (gabapentinoides ou duloxetina), a critério médico", cuidados: "Avaliar sonolência, interações com terapia endócrina e sinais de recidiva local"}
+  - {quadro: "Linfedema inicial de membro superior após abordagem axilar", classe_sugerida: "terapia física descongestiva complexa, drenagem linfática especializada, malha compressiva e cuidados de pele, a critério médico", cuidados: "Orientar prevenção de traumas e celulite, e descartar trombose venosa profunda se houver edema súbito"}
+  - {quadro: "Mastalgia cíclica moderada sem achados suspeitos à imagem", classe_sugerida: "medidas não farmacológicas (suporte mamário adequado, ajuste dietético) e analgesia simples pontual, a critério médico", cuidados: "Excluir causa orgânica por exame clínico e imagem apropriada antes de iniciar manejo sintomático"}
+  - {quadro: "Mastalgia acíclica focal com exame de imagem benigno", classe_sugerida: "avaliação de causa extramamária (parede torácica), compressas locais e anti-inflamatório tópico ou simples, a critério médico", cuidados: "Reavaliar clinicamente se houver persistência ou mudança de características locais"}
+  - {quadro: "Mastite lactacional inicial sem abscesso", classe_sugerida: "manutenção da ordenha ou amamentação eficaz, analgesia segura na lactação e antibioticoterapia dirigida contra estafilococos, a critério médico", cuidados: "Monitorar sinais de flutuação ou falha de melhora clínica para investigar abscesso mamário"}
+  - {quadro: "Mastite não lactacional subareolar recorrente", classe_sugerida: "cobertura antimicrobiana ampla contemplando anaeróbios, cessação do tabagismo e avaliação cirúrgica se houver fístula, a critério médico", cuidados: "Sempre realizar avaliação de imagem e excluir carcinoma inflamatório em casos refratários"}
+  - {quadro: "Quimioprevenção em paciente de alto risco para câncer de mama (modelo de Gail ou lesão de alto risco)", classe_sugerida: "discussão individualizada de modulador seletivo de receptor de estrogênio ou inibidor de aromatase conforme estado menopausal, a critério médico", cuidados: "Ponderar risco basal de tromboembolismo, eventos endometriais e saúde óssea em decisão compartilhada"}
+  - {quadro: "Hiperprolactinemia sintomática com galactorreia bilateral", classe_sugerida: "investigação etiológica (fármacos, hipotireoidismo, adenoma hipofisário) e agonista dopaminérgico quando indicado pelo especialista", cuidados: "Suspender ou revisar medicamentos hiperprolactinemiantes e solicitar ressonância selar quando cabível"}
+  - {quadro: "Fibroadenoma mamário benigno sintomático com confirmação diagnóstica", classe_sugerida: "conduta expectante com seguimento clínico e ultrassonográfico ou discussão de exérese se houver crescimento progressivo, a critério médico", cuidados: "Garantir concordância tríplice (clínica, imagem e histologia quando realizada) antes de optar por observação"}
+  - {quadro: "Cisto mamário simples palpável causando desconforto local", classe_sugerida: "tranquilização após confirmação ultrassonográfica e eventual punção aspirativa de alívio se dor persistente, a critério médico", cuidados: "Encaminhar líquido para análise apenas se sanguinolento ou se persistir massa residual após aspiração"}
+  - {quadro: "Preservação de fertilidade pré-quimioterapia em paciente jovem com câncer de mama", classe_sugerida: "encaminhamento precoce à reprodução assistida para criopreservação de oócitos ou embriões e eventual proteção ovariana com análogo de GnRH, a critério médico", cuidados: "Coordenar protocolo de estimulação de forma a não atrasar o início do tratamento oncológico"}
+  - {quadro: "Acompanhamento de sobrecarga emocional e ansiedade após diagnóstico oncológico mamário", classe_sugerida: "psicoterapia baseada em evidências, grupos de apoio e avaliação psiquiátrica para farmacoterapia compatível com terapia endócrina, a critério médico", cuidados: "Verificar interações de antidepressivos com tamoxifeno e monitorar adesão ao seguimento global"}
 nunca_incluir: ["dose numérica definitiva", "posologia em mg", "verbo prescrevo"]
 output_template: |
   {p040_marker}
   Status: {status_inicial}
   Quadro: {quadro}
+  Contexto: {contexto_clinico}
   Opções a avaliar pelo médico: {classe_sugerida}
   Cuidados: {cuidados}
   Esta sugestão não é prescrição; só pode ser aprovada por médico identificado (P-040, P-046).
+output_templates:
+  - |
+    {p040_marker}
+    Status: {status_inicial}
+    Quadro: {quadro}
+    Contexto: {contexto_clinico}
+    Opções a avaliar pelo médico: {classe_sugerida}
+    Cuidados: {cuidados}
+    Esta sugestão não é prescrição; só pode ser aprovada por médico identificado (P-040, P-046).
+  - |
+    {p040_marker}
+    Estado da proposta: {status_inicial}
+    Situação clínica ({contexto_clinico}): {quadro}.
+    Alternativas terapêuticas para avaliação médica: {classe_sugerida}.
+    Pontos de segurança e monitoramento: {cuidados}.
+    Aviso regulatório: proposta educacional sem valor de prescrição; exige validação por médico habilitado (P-040, P-046).
+  - |
+    {p040_marker}
+    - Situação: {status_inicial}
+    - Cenário clínico: {quadro} ({contexto_clinico})
+    - Manejo sugerido para análise: {classe_sugerida}
+    - Vigilância clínica recomendada: {cuidados}
+    Observação: não constitui receita médica nem define posologia; aprovação exclusiva do médico assistente (P-040, P-046).
+  - |
+    {p040_marker}
+    PROPOSTA DE MANEJO EDUCACIONAL ({status_inicial})
+    Para o cenário de {quadro}, em {contexto_clinico}, sugere-se à avaliação médica considerar {classe_sugerida}.
+    Precauções e contraindicações a revisar: {cuidados}.
+    Esta sugestão não substitui avaliação presencial nem constitui prescrição; validação médica obrigatória (P-040, P-046).
 pii_plan:
   rate: 0.10
   fields: [nome_paciente, cpf, telefone, data_nascimento, email, endereco]

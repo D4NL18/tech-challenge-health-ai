@@ -1,25 +1,55 @@
-# Tópicos x perfis de médico para a FAQ (prompts/physician_faq.md). Escopo P-042: saúde da mulher (mama, SOP).
+# Tópicos x perfis de médico para a FAQ (prompts/physician_faq.md). Escopo P-042: saúde da mulher (mama, diretrizes no Chroma).
 template_id: faq_topics
 task_type: faq_medico
 language: pt-BR
 license: "Sintético (CC0), não validado por médico; contexto vem dos PDFs de diretrizes"
 questions_per_topic: 3
 topics:
-  - rastreamento mamográfico por faixa etária
-  - fatores de risco para câncer de mama
-  - interpretação de categorias BI-RADS
-  - seguimento de BI-RADS 3
-  - indicação de biópsia mamária
-  - estadiamento do câncer de mama
-  - tratamento cirúrgico conservador versus mastectomia
-  - terapia endócrina adjuvante
-  - critérios de Rotterdam para SOP
-  - manejo de resistência insulínica na SOP
-  - hirsutismo e hiperandrogenismo
-  - alertas de exame pendente e resultado crítico
+  - rastreamento mamográfico por faixa etária e periodicidade no Brasil
+  - rastreamento de câncer de mama em mulheres de 40 a 49 anos
+  - rastreamento de câncer de mama em mulheres de 50 a 69 anos e acima de 70 anos
+  - rastreamento de câncer de mama em mulheres de alto risco genético e histórico familiar
+  - rastreamento em pacientes com história de irradiação torácica prévia
+  - fatores de risco modificáveis e não modificáveis para câncer de mama
+  - fatores reprodutivos e hormonais associados ao risco de câncer de mama
+  - papel da ultrassonografia mamária complementar em mamas densas
+  - indicações de ressonância magnética das mamas no rastreamento e diagnóstico
+  - papel do exame clínico das mamas e autoexame na detecção precoce
+  - interpretação e conduta nas categorias BI-RADS 0, 1 e 2
+  - seguimento e manejo de achados mamográficos BI-RADS 3
+  - indicação de biópsia mamária em achados BI-RADS 4 e 5
+  - lesões precursoras do carcinoma de mama (HDA, neoplasia lobular e CDIS)
+  - investigação de microcalcificações suspeitas e distorção arquitetural
+  - avaliação diagnóstica de nódulo mamário palpável
+  - diagnóstico anatomopatológico e imuno-histoquímico do câncer de mama
+  - papel dos receptores hormonais (RE, RP), HER2 e Ki-67 na estratificação
+  - subtipos moleculares do câncer de mama (luminal A, luminal B, HER2 e triplo-negativo)
+  - estadiamento clínico e por imagem do câncer de mama (sistema TNM)
+  - carcinoma ductal in situ (CDIS) manejo cirúrgico e adjuvante
+  - indicações e contraindicações absolutas para cirurgia conservadora da mama
+  - margens cirúrgicas adequadas na cirurgia conservadora do câncer de mama
+  - indicações de mastectomia e opções de reconstrução mamária
+  - cirurgia oncoplástica no tratamento do câncer de mama
+  - avaliação cirúrgica da axila e indicações de biópsia de linfonodo sentinela
+  - indicações de linfadenectomia (esvaziamento axilar) e manejo de linfonodos positivos
+  - papel e indicações da quimioterapia neoadjuvante no câncer de mama
+  - avaliação de resposta patológica completa após tratamento neoadjuvante
+  - indicações de radioterapia adjuvante após cirurgia conservadora ou mastectomia
+  - hipofracionamento e reforço (boost) na radioterapia mamária
+  - terapia endócrina adjuvante em pacientes pré-menopausa (tamoxifeno e supressão ovariana)
+  - terapia endócrina adjuvante em pacientes pós-menopausa (inibidores de aromatase)
+  - duração da terapia endócrina adjuvante e terapia estendida no câncer de mama
+  - terapia sistêmica anti-HER2 em doença inicial (neoadjuvante e adjuvante)
+  - tratamento sistêmico adjuvante e neoadjuvante do câncer de mama triplo-negativo
+  - manejo sistêmico do câncer de mama metastático receptor hormonal positivo
+  - uso de inibidores de CDK4/6 no câncer de mama receptor positivo
+  - manejo do câncer de mama metastático HER2 positivo e HER2-low
+  - indicações de testagem genética germinativa (BRCA1, BRCA2) e inibidores de PARP
+  - seguimento clínico e por imagem após o tratamento curativo do câncer de mama
+  - sinais e sintomas de alerta para diagnóstico precoce do câncer de mama na atenção primária
 profiles:
   - {id: mastologista, descricao: "Mastologista com foco em decisões de conduta cirúrgica e oncológica"}
-  - {id: ginecologista, descricao: "Ginecologista de atenção primária, rastreamento e SOP"}
+  - {id: ginecologista, descricao: "Ginecologista de atenção primária e rastreamento mamário"}
   - {id: radiologista, descricao: "Radiologista de mama, laudos e categorização BI-RADS"}
   - {id: residente, descricao: "Médico residente consultando rapidamente critérios e fluxos"}
   - {id: oncologista, descricao: "Oncologista clínico, tratamento sistêmico e seguimento"}

@@ -86,6 +86,13 @@ class _YamlTemplate:
             license=self.config["license"],
         )
 
+    def _pick_template(self, rng: random.Random) -> str:
+        """Escolhe uma variante de output_template quando disponível."""
+        variants = self.config.get("output_templates")
+        if variants:
+            return rng.choice(variants)
+        return self.config["output_template"]
+
     def _compose(self, rng: random.Random) -> tuple[str, str]:
         """Devolve (input clínico, output); implementado por cada template."""
         raise NotImplementedError
@@ -100,12 +107,23 @@ class MammographyReportTemplate(_YamlTemplate):
         picked = {key: rng.choice(values) for key, values in self.config["fields"].items()}
         birads = rng.choice(BIRADS_CATEGORIES)
         details = self.config["birads"][birads]
-        output = self.config["output_template"].format(birads=birads, **picked, **details).rstrip()
+        achados = rng.choice(details["achados"]) if "achados" in details else picked["achados"]
+        template = self._pick_template(rng)
+        output = template.format(
+            birads=birads,
+            achados=achados,
+            descricao=details["descricao"],
+            recomendacao=details["recomendacao"],
+            **picked,
+        ).rstrip()
         if birads >= self.config["alert_birads_gte"]:
             output = f"{output}\n{ALERT_LINE}"
         clinical_input = (
-            f"Achados informados ({picked['lateralidade']}): {picked['achados']}. "
-            f"Composição: {picked['composicao']}."
+            f"Indicação: {picked['indicacao_clinica']}. "
+            f"Achados informados ({picked['lateralidade']}, {picked['localizacao']}): {achados}. "
+            f"Composição: {picked['composicao']}. "
+            f"Axilas: {picked['linfonodos_axilares']}. "
+            f"Comparação: {picked['comparacao_previa']}."
         )
         return clinical_input, output
 
@@ -118,10 +136,13 @@ class PelvicUltrasoundReportTemplate(_YamlTemplate):
     def _compose(self, rng: random.Random) -> tuple[str, str]:
         picked = {key: rng.choice(values) for key, values in self.config["fields"].items()}
         picked["correlacao_rotterdam"] = self._rotterdam_text(picked)
-        output = self.config["output_template"].format(**picked).rstrip()
+        template = self._pick_template(rng)
+        output = template.format(**picked).rstrip()
         clinical_input = (
-            f"Via {picked['via']}; útero {picked['utero']}; {picked['contagem_folicular']} folículos "
-            f"por ovário; volume ovariano {picked['volume_ovariano_ml']} mL."
+            f"Indicação: {picked['indicacao_clinica']}. "
+            f"Abordagem {picked['via']}; útero {picked['utero']}; endométrio {picked['endometrio']}; "
+            f"{picked['contagem_folicular']} folículos por ovário ({picked['distribuicao_folicular']}); "
+            f"volume ovariano {picked['volume_ovariano_ml']} cm³; {picked['fundo_de_saco']}."
         )
         return clinical_input, output
 
@@ -143,12 +164,15 @@ class PrescriptionSuggestionTemplate(_YamlTemplate):
 
     def _compose(self, rng: random.Random) -> tuple[str, str]:
         scenario = rng.choice(self.config["cenarios"])
-        output = self.config["output_template"].format(
+        contexto = rng.choice(self.config.get("contextos_clinicos", ["acompanhamento ambulatorial"]))
+        template = self._pick_template(rng)
+        output = template.format(
             p040_marker=self.config["p040_marker"],
             status_inicial=self.config["status_inicial"],
+            contexto_clinico=contexto,
             **scenario,
         ).rstrip()
-        return f"Quadro clínico: {scenario['quadro']}.", output
+        return f"Quadro clínico ({contexto}): {scenario['quadro']}.", output
 
 
 class ProcedureTemplate(_YamlTemplate):
@@ -158,8 +182,10 @@ class ProcedureTemplate(_YamlTemplate):
 
     def _compose(self, rng: random.Random) -> tuple[str, str]:
         procedure = rng.choice(self.config["procedimentos"])
-        output = self.config["output_template"].format(**procedure).rstrip()
-        return f"Procedimento solicitado: {procedure['nome']}.", output
+        contexto = rng.choice(self.config.get("contextos_execucao", ["ambiente ambulatorial"]))
+        template = self._pick_template(rng)
+        output = template.format(contexto_execucao=contexto, **procedure).rstrip()
+        return f"Procedimento solicitado ({contexto}): {procedure['nome']}.", output
 
 
 def _markdown_for_birads(config: dict[str, Any]) -> str:

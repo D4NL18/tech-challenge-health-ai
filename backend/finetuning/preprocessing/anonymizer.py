@@ -116,6 +116,15 @@ CLINICAL_ALLOWLIST: Final[tuple[str, ...]] = (
     "Útero", "Bexiga", "Hematoma", "Mastalgia", "Desconforto", "Suspeito", "Correlação", "Estruture",
     "Malignidade", "Inconclusivo", "Benigno", "biopsy", "core", "4A", "4B", "4C",
     "0", "1", "2", "3", "4", "5", "6",
+    # Termos clínicos, siglas oncológicas e rótulos estruturais auditados nos sintéticos enriquecidos.
+    "linfonodomegalias", "Complementar", "hamartoma", "mamário", "Sítio", "Conduta", "anteversoflexão",
+    "retroversoflexão", "Miométrio", "Cavidade", "Parênquima", "Padrão", "ULTRASSONOGRAFIA", "PÉLVICA",
+    "MAMOGRÁFICO", "ESTRUTURADO", "Contexto", "Alternativas", "Mastite", "Artralgia", "levonorgestrel",
+    "Náuseas", "Estado", "Vigilância", "Câncer", "denosumabe", "Monitorar", "Fibroadenoma",
+    "Quimioprevenção", "Linfedema", "Hiperprolactinemia", "Colposcopia", "Histeroscopia", "Vaginoscopia",
+    "Hidratação", "Hiperglicemia", "Lugol", "Ayre", "Eklund", "Orientações", "Sintetize", "Febre",
+    "Ultrassonografia", "Realizado", "Marcação", "Dor", "ectocérvice", "ECM", "Ambiente", "Monte",
+    "SBOC", "CBR", "BRCA", "PARP", "T-DM1", "CEA", "CDK4/6", "RP", "RE", "Genes",
 )
 # Termos que coincidem com sobrenomes comuns: só protegidos com contexto clínico antes (24.4).
 GENERIC_ALLOWLIST: Final[frozenset[str]] = frozenset({
