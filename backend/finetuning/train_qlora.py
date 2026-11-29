@@ -343,12 +343,24 @@ def build_trainer(
             packing=False,
         )
     else:
-        extra_steps_kwargs: dict[str, Any] = {}
+        import inspect
+
+        sft_params = inspect.signature(SFTConfig.__init__).parameters
+        extra_kwargs: dict[str, Any] = {}
         if max_steps is not None and max_steps > 0:
-            extra_steps_kwargs["max_steps"] = int(max_steps)
+            extra_kwargs["max_steps"] = int(max_steps)
+        if "warmup_ratio" in sft_params:
+            extra_kwargs["warmup_ratio"] = cfg.training.warmup_ratio
+        elif "warmup_steps" in sft_params:
+            extra_kwargs["warmup_steps"] = cfg.training.warmup_ratio
+        if "max_length" in sft_params:
+            extra_kwargs["max_length"] = cfg.training.max_seq_length
+        elif "max_seq_length" in sft_params:
+            extra_kwargs["max_seq_length"] = cfg.training.max_seq_length
+
         sft_args = SFTConfig(
             **common_kwargs,
-            **extra_steps_kwargs,
+            **extra_kwargs,
             num_train_epochs=cfg.training.epochs,
             per_device_train_batch_size=cfg.training.batch_size,
             per_device_eval_batch_size=cfg.training.batch_size,
@@ -361,7 +373,6 @@ def build_trainer(
             load_best_model_at_end=eval_ds is not None and cfg.training.save_strategy != "no",
             metric_for_best_model="eval_loss" if eval_ds is not None else None,
             greater_is_better=False if eval_ds is not None else None,
-            warmup_ratio=cfg.training.warmup_ratio,
             lr_scheduler_type=cfg.training.scheduler,
             weight_decay=cfg.training.weight_decay,
             neftune_noise_alpha=cfg.training.neftune_noise_alpha or None,
