@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Document id="0002" source="NIDDK" url="https://example.org/b">
+<Focus>Soup Allergy</Focus>
+<QAPairs>
+<QAPair pid="1"><Question qid="0002-1" qtype="information">Is sopa a food? Tell me about sopa and diabetes.</Question><Answer>Soup is a liquid food.</Answer></QAPair>
+<QAPair pid="2"><Question qid="0002-2" qtype="information">What is PCOS or SOP?</Question><Answer>SOP is polycystic ovary syndrome.</Answer></QAPair>
+</QAPairs>
+</Document>

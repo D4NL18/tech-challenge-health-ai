@@ -1,0 +1,39 @@
+# Modelo de laudo de mamografia (BI-RADS 0-6). Sintético, educacional, sem diagnóstico real.
+template_id: mammography_report
+task_type: laudo
+language: pt-BR
+license: "Sintético (CC0), não validado por médico"
+instruction_variants:
+  - "Redija um laudo de mamografia no formato BI-RADS a partir dos achados informados."
+  - "Estruture os achados abaixo em laudo de mamografia com categoria BI-RADS e recomendação."
+fields:
+  composicao: ["A (predominantemente adiposas)", "B (densidade fibroglandular esparsa)", "C (heterogeneamente densas)", "D (extremamente densas)"]
+  achados: ["sem alterações suspeitas", "nódulo oval circunscrito", "nódulo irregular espiculado", "microcalcificações agrupadas pleomórficas", "assimetria focal", "distorção arquitetural"]
+  lateralidade: ["mama direita", "mama esquerda", "ambas as mamas"]
+birads:
+  0: {descricao: "Inconclusivo; avaliação adicional necessária", recomendacao: "Complementar com incidências adicionais, ultrassonografia ou comparação com exames prévios"}
+  1: {descricao: "Negativo", recomendacao: "Rastreamento de rotina conforme faixa etária"}
+  2: {descricao: "Achado benigno", recomendacao: "Rastreamento de rotina"}
+  3: {descricao: "Provavelmente benigno", recomendacao: "Controle de curto intervalo (6 meses)"}
+  4: {descricao: "Suspeito (4A, 4B, 4C)", recomendacao: "Considerar biópsia, a critério da equipe assistente"}
+  5: {descricao: "Altamente sugestivo de malignidade", recomendacao: "Biópsia e encaminhamento ao especialista"}
+  6: {descricao: "Malignidade comprovada por biópsia", recomendacao: "Conduta terapêutica definida pela equipe oncológica"}
+alert_birads_gte: 4   # P-045: resultado crítico sem conduta gera alerta
+output_template: |
+  LAUDO DE MAMOGRAFIA (modelo sintético educacional)
+  Composição mamária: {composicao}
+  Achados ({lateralidade}): {achados}
+  Categoria BI-RADS {birads}: {descricao}
+  Recomendação: {recomendacao}
+  Aviso: documento sintético para fins educacionais; interpretação e conduta cabem ao médico responsável.
+pii_plan:
+  rate: 0.10   # fração de registros com PII fictícia plantada (decidida por seed pelo gerador)
+  fields: [nome_paciente, cpf, telefone, data_nascimento, email, endereco]
+  pools:
+    nome_paciente: ["Maria Exemplo da Silva", "Ana Teste Souza", "Joana Ficticia Lima", "Beatriz Modelo Santos"]
+    cpf: ["123.456.789-00", "000.000.001-91", "111.222.333-96"]   # dígitos verificadores inválidos
+    telefone: ["(11) 90000-0000", "(21) 90000-1234", "(31) 3000-0000"]
+    data_nascimento: ["01/01/1970", "15/06/1965", "30/11/1980"]
+    email: ["paciente.exemplo@exemplo.invalid", "teste.ficticio@exemplo.invalid"]
+    endereco: ["Rua Exemplo Ficticia, 100", "Avenida Teste Modelo, 2000"]
+  placement: "cabeçalho do campo input (identificação da paciente); nunca no output clínico"

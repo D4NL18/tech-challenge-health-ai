@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Document id="0001" source="CancerGov" url="https://example.org/a">
+<Focus>Breast Cancer</Focus>
+<QAPairs>
+<QAPair pid="1"><Question qid="0001-1" qtype="information">What is breast cancer?</Question><Answer>Breast cancer is a disease in which cells in the breast grow out of control.</Answer></QAPair>
+<QAPair pid="2"><Question qid="0001-2" qtype="symptoms">What are the symptoms of breast cancer?</Question><Answer></Answer></QAPair>
+<QAPair pid="3"><Question qid="0001-3" qtype="treatment">How is mammography used?</Question><Answer>Mammography is an X-ray exam of the breast.</Answer></QAPair>
+</QAPairs>
+</Document>

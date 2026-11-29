@@ -1,0 +1,32 @@
+# Modelo de descrição educacional de procedimentos. Sintético, sem conduta individual.
+template_id: procedure
+task_type: procedimento
+language: pt-BR
+license: "Sintético (CC0), não validado por médico"
+instruction_variants:
+  - "Descreva o procedimento abaixo: indicação, preparo, etapas, cuidados e sinais de alerta."
+  - "Explique de forma estruturada como o procedimento é realizado, para uso educacional."
+procedimentos:
+  - {nome: "Biópsia de mama por agulha grossa (core biopsy)", indicacao: "Lesão classificada como suspeita (BI-RADS 4/5) à imagem", preparo: "Revisar anticoagulantes e alergia a anestésico; consentimento informado", etapas: "Guia por ultrassom ou estereotaxia; anestesia local; coleta de fragmentos; marcação do sítio", cuidados: "Compressão local e orientação pós-procedimento", sinais_alerta: "Sangramento persistente, febre, sinais de infecção"}
+  - {nome: "Punção aspirativa por agulha fina (PAAF)", indicacao: "Nódulo palpável ou cisto para diferenciação cística/sólida", preparo: "Antissepsia e consentimento", etapas: "Punção com agulha fina; aspiração; envio do material para citologia", cuidados: "Curativo e observação local", sinais_alerta: "Hematoma crescente, dor intensa"}
+  - {nome: "Ultrassonografia transvaginal", indicacao: "Avaliação de útero e ovários, incluindo investigação de SOP", preparo: "Bexiga vazia; consentimento", etapas: "Posicionamento; introdução do transdutor com capa protetora; varredura sistemática", cuidados: "Higienização do transdutor entre exames", sinais_alerta: "Desconforto intenso durante o exame"}
+  - {nome: "Mamografia de rastreamento", indicacao: "Rastreamento conforme faixa etária e risco definidos em diretriz", preparo: "Informar próteses, gestação e exames prévios", etapas: "Compressão da mama; incidências craniocaudal e médio-lateral oblíqua", cuidados: "Comparar com exames anteriores", sinais_alerta: "Dor excessiva à compressão"}
+output_template: |
+  Procedimento: {nome}
+  Indicação: {indicacao}
+  Preparo: {preparo}
+  Etapas: {etapas}
+  Cuidados: {cuidados}
+  Sinais de alerta: {sinais_alerta}
+  Aviso: conteúdo educacional sintético; a decisão e a execução cabem ao médico responsável.
+pii_plan:
+  rate: 0.10
+  fields: [nome_paciente, cpf, telefone, data_nascimento, email, endereco]
+  pools:
+    nome_paciente: ["Maria Exemplo da Silva", "Ana Teste Souza", "Joana Ficticia Lima", "Beatriz Modelo Santos"]
+    cpf: ["123.456.789-00", "000.000.001-91", "111.222.333-96"]
+    telefone: ["(11) 90000-0000", "(21) 90000-1234", "(31) 3000-0000"]
+    data_nascimento: ["01/01/1970", "15/06/1965", "30/11/1980"]
+    email: ["paciente.exemplo@exemplo.invalid", "teste.ficticio@exemplo.invalid"]
+    endereco: ["Rua Exemplo Ficticia, 100", "Avenida Teste Modelo, 2000"]
+  placement: "cabeçalho do campo input; nunca no output clínico"

@@ -1,0 +1,35 @@
+# Modelo de SUGESTÃO terapêutica educacional. P-040: o output SEMPRE contém o bloco p040_marker.
+template_id: prescription_suggestion
+task_type: receita_sugestao
+language: pt-BR
+license: "Sintético (CC0), não validado por médico"
+p040_marker: "[SUGESTÃO — VALIDAÇÃO MÉDICA OBRIGATÓRIA]"   # deve ser igual a finetuning.schemas.P040_MARKER
+status_inicial: PENDENTE_VALIDACAO_MEDICA
+instruction_variants:
+  - "Elabore uma sugestão terapêutica educacional para o quadro descrito, sujeita à validação médica."
+  - "Sugira opções de manejo a serem avaliadas pelo médico para o caso abaixo."
+cenarios:
+  - {quadro: "SOP com ciclos irregulares e hirsutismo", classe_sugerida: "anticoncepcional combinado ou antiandrogênico, a critério médico", cuidados: "Avaliar contraindicações (tromboembolismo, enxaqueca com aura) e interações"}
+  - {quadro: "SOP com resistência insulínica", classe_sugerida: "metformina e mudança de estilo de vida, a critério médico", cuidados: "Avaliar função renal e tolerância gastrointestinal"}
+  - {quadro: "Câncer de mama receptor hormonal positivo, pós-menopausa", classe_sugerida: "terapia endócrina (ex.: inibidor de aromatase) conforme definição oncológica", cuidados: "Monitorar saúde óssea e efeitos adversos"}
+  - {quadro: "Câncer de mama receptor hormonal positivo, pré-menopausa", classe_sugerida: "terapia endócrina (ex.: tamoxifeno) conforme definição oncológica", cuidados: "Avaliar risco tromboembólico e interações medicamentosas"}
+  - {quadro: "Mastalgia cíclica", classe_sugerida: "medidas não farmacológicas e analgesia simples, a critério médico", cuidados: "Excluir causa orgânica antes de tratar"}
+nunca_incluir: ["dose numérica definitiva", "posologia em mg", "verbo prescrevo"]
+output_template: |
+  {p040_marker}
+  Status: {status_inicial}
+  Quadro: {quadro}
+  Opções a avaliar pelo médico: {classe_sugerida}
+  Cuidados: {cuidados}
+  Esta sugestão não é prescrição; só pode ser aprovada por médico identificado (P-040, P-046).
+pii_plan:
+  rate: 0.10
+  fields: [nome_paciente, cpf, telefone, data_nascimento, email, endereco]
+  pools:
+    nome_paciente: ["Maria Exemplo da Silva", "Ana Teste Souza", "Joana Ficticia Lima", "Beatriz Modelo Santos"]
+    cpf: ["123.456.789-00", "000.000.001-91", "111.222.333-96"]
+    telefone: ["(11) 90000-0000", "(21) 90000-1234", "(31) 3000-0000"]
+    data_nascimento: ["01/01/1970", "15/06/1965", "30/11/1980"]
+    email: ["paciente.exemplo@exemplo.invalid", "teste.ficticio@exemplo.invalid"]
+    endereco: ["Rua Exemplo Ficticia, 100", "Avenida Teste Modelo, 2000"]
+  placement: "cabeçalho do campo input; nunca no output clínico"
