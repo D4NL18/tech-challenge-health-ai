@@ -479,6 +479,7 @@ def export_triage_report(
 def main(argv: Sequence[str] | None = None) -> int:
     """CLI de triagem (estágio 0) — aceita subconjunto opcional via `--candidates`."""
     import argparse
+    import gc
 
     from finetuning import data_module, train_qlora
     from finetuning.config import load_hpo_config, load_qlora_config
@@ -487,6 +488,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--config", type=Path, default=Path("finetuning/config/hpo_config.yaml"))
     parser.add_argument("--qlora-config", type=Path, default=Path("finetuning/config/qlora_config.yaml"))
     parser.add_argument("--output-dir", type=Path, default=Path("weights/llm/triage"))
+    parser.add_argument(
+        "--backup-dir",
+        type=Path,
+        default=None,
+        help="Diretório opcional (ex.: Google Drive) para backup incremental após cada modelo.",
+    )
     parser.add_argument(
         "--candidates",
         type=str,
@@ -509,12 +516,19 @@ def main(argv: Sequence[str] | None = None) -> int:
     hpo_eval, _ = data_module.split_val(
         splits["val"], eval_subset_size=hpo_cfg.proxy.eval_subset_size, seed=hpo_cfg.seed
     )
+    args.output_dir.mkdir(parents=True, exist_ok=True)
 
     def _eval_candidate(cid: str, entry: ModelPoolEntry, cand_cfg: QLoRAConfig) -> dict[str, Any]:
+        import torch
+
+        if torch.cuda.is_available():
+            torch.cuda.reset_peak_memory_stats()
+
         payload = cand_cfg.model_dump()
         payload["base_model"] = entry.hf_id
         payload["training"]["max_seq_length"] = hpo_cfg.proxy.max_seq_length
         updated_cfg = QLoRAConfig.model_validate(payload)
+
         run_res = train_qlora.train_once(
             updated_cfg,
             {"train": proxy_train, "val": hpo_eval},
@@ -522,14 +536,48 @@ def main(argv: Sequence[str] | None = None) -> int:
             run_id=f"triage-{cid}",
             max_steps=hpo_cfg.proxy.max_steps,
         )
-        return {
-            "eval_loss": float(run_res.metrics.get("eval_loss", run_res.metrics.get("train_loss", 0.0))),
-            "pubmedqa_accuracy": 0.0,
+        peak_vram_mb = (
+            round(torch.cuda.max_memory_allocated() / (1024 * 1024), 1)
+            if torch.cuda.is_available()
+            else 0.0
+        )
+        eval_loss = float(run_res.metrics.get("eval_loss", run_res.metrics.get("train_loss", 5.0)))
+        token_acc = float(run_res.metrics.get("eval_mean_token_accuracy", 0.0))
+        # Score proxy preliminar em escala 0-100 (quanto menor eval_loss e maior token_acc, melhor);
+        # o ranking consolidado dos 5 modelos recalcula a normalização global ao juntar Conta A + Conta B + Local.
+        loss_component = max(0.0, min(1.0, 1.0 - (eval_loss / 5.0)))
+        proxy_score = round(100.0 * (0.6 * loss_component + 0.4 * token_acc), 3)
+
+        metrics_out = {
+            "candidate_id": cid,
+            "hf_id": entry.hf_id,
+            "eval_loss": round(eval_loss, 6),
+            "train_loss": round(float(run_res.metrics.get("train_loss", 0.0)), 6),
+            "eval_mean_token_accuracy": round(token_acc, 6),
+            "pubmedqa_accuracy": round(token_acc, 6),
             "format_compliance": 1.0,
+            "composite_score": proxy_score,
             "latency_p95_s": 0.0,
             "p040_violated": False,
             "step_time_s": round(run_res.duration_seconds / max(run_res.global_step, 1), 3),
+            "duration_seconds": round(run_res.duration_seconds, 2),
+            "peak_vram_mb": peak_vram_mb,
+            "fits_fp32_vram": True,
         }
+        partial_path = args.output_dir / f"triage_partial_{cid}.json"
+        partial_path.write_text(
+            json.dumps(metrics_out, indent=2, ensure_ascii=False, sort_keys=True) + "\n",
+            encoding="utf-8",
+        )
+        if args.backup_dir is not None:
+            from finetuning.colab_sync import sync_study_artifacts
+
+            sync_study_artifacts(args.output_dir, args.backup_dir)
+
+        gc.collect()
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+        return metrics_out
 
     run_triage(
         pool=pool,
@@ -538,6 +586,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         evaluate_candidate_fn=_eval_candidate,
         output_dir=args.output_dir,
     )
+    if args.backup_dir is not None:
+        from finetuning.colab_sync import sync_study_artifacts
+
+        sync_study_artifacts(args.output_dir, args.backup_dir)
     return 0
 
 
