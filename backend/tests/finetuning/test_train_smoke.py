@@ -246,6 +246,46 @@ def test_apply_model_chat_template_and_hash_for_qwen3_and_gemma() -> None:
     assert hash_v1 != hash_v2
 
 
+def test_prepare_records_for_model_merges_system_into_user_without_mutating_input() -> None:
+    """Templates que rejeitam `system` (Tucano) recebem o registro já fundido antes de chegar ao SFTTrainer."""
+    from finetuning import data_module
+
+    records = [
+        {
+            "id": "r1",
+            "messages": [
+                {"role": "system", "content": "Diretriz clínica."},
+                {"role": "user", "content": "Pergunta?"},
+                {"role": "assistant", "content": "Resposta."},
+            ],
+        },
+        {"id": "r2", "text": "registro sem messages permanece intacto"},
+    ]
+    merging_entry = ModelPoolEntry(
+        hf_id="TucanoBR/Tucano-2b4-Instruct",
+        license="apache-2.0",
+        gated=False,
+        enable_thinking=None,
+        merge_system_into_user=True,
+    )
+    plain_entry = ModelPoolEntry(
+        hf_id="Qwen/Qwen2.5-1.5B-Instruct",
+        license="apache-2.0",
+        gated=False,
+        enable_thinking=None,
+        merge_system_into_user=False,
+    )
+
+    prepared = data_module.prepare_records_for_model(records, merging_entry)
+
+    assert [m["role"] for m in prepared[0]["messages"]] == ["user", "assistant"]
+    assert prepared[0]["messages"][0]["content"].startswith("Diretriz clínica.")
+    assert "Pergunta?" in prepared[0]["messages"][0]["content"]
+    assert prepared[1] == records[1]
+    assert records[0]["messages"][0]["role"] == "system"
+    assert data_module.prepare_records_for_model(records, plain_entry) == records
+
+
 def test_mask_non_assistant_labels_sets_minus_100_outside_assistant_spans() -> None:
     """Audit #19: tokens fora dos spans do assistente recebem rótulo `-100` na loss."""
     from finetuning import data_module

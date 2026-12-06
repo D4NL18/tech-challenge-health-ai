@@ -531,7 +531,10 @@ def main(argv: Sequence[str] | None = None) -> int:
 
         run_res = train_qlora.train_once(
             updated_cfg,
-            {"train": proxy_train, "val": hpo_eval},
+            {
+                "train": data_module.prepare_records_for_model(proxy_train, entry),
+                "val": data_module.prepare_records_for_model(hpo_eval, entry),
+            },
             output_dir=args.output_dir / cid,
             run_id=f"triage-{cid}",
             max_steps=hpo_cfg.proxy.max_steps,

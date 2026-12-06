@@ -163,6 +163,34 @@ def _prepare_messages_for_model(
     return [{"role": "user", "content": merged_prefix}, *non_system]
 
 
+def prepare_records_for_model(
+    records: Sequence[dict[str, Any]],
+    model_entry: ModelPoolEntry,
+) -> list[dict[str, Any]]:
+    """
+    Funde o `system` no primeiro `user` de cada registro `messages` quando o modelo exige isso.
+
+    Por que existe: o `SFTTrainer` aplica o template do tokenizer por conta própria sobre a coluna
+    `messages`, sem passar por `apply_model_chat_template`. Templates que rejeitam o papel `system`
+    (Tucano: só aceita user/assistant alternados) quebravam no treino mesmo com a flag
+    `merge_system_into_user` ligada. Ao preparar os registros antes do treino, a flag passa a valer
+    também nesse caminho. Registros sem `messages` e modelos sem a flag passam inalterados.
+    """
+    if not model_entry.merge_system_into_user:
+        return list(records)
+
+    prepared_records: list[dict[str, Any]] = []
+    for record in records:
+        messages = record.get("messages")
+        if not isinstance(messages, list):
+            prepared_records.append(record)
+            continue
+        prepared_records.append(
+            {**record, "messages": _prepare_messages_for_model(messages, model_entry)}
+        )
+    return prepared_records
+
+
 def apply_model_chat_template(
     messages: Sequence[dict[str, str]],
     model_entry: ModelPoolEntry,

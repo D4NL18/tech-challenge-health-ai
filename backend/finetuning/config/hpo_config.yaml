@@ -31,7 +31,9 @@ pool:
     license: "apache-2.0"
     gated: false
     enable_thinking: null
-    merge_system_into_user: false
+    # O template do Tucano só aceita user/assistant alternados e lança erro para `system`;
+    # por isso o system prompt é fundido no primeiro `user` (mesmo tratamento do Gemma).
+    merge_system_into_user: true
 
 search_space:
   learning_rate:
