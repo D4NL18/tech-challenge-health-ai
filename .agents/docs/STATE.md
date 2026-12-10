@@ -159,9 +159,17 @@ Triagem: T1 parcial, só Etapa 2, sem código. Acionados: `architect` (ADRs, BR-
 - **Pulados:** `product_owner`/`analyst` (regras P-040…P-057 vigentes), `dba` (tabela `audit_events` pronta na F4), `designer`/`ux_reviewer` (sem UI), `devops`.
 - **Rodadas:** R1 ✅ (`architect`, `security`: `ADR-007` + 480 prompts red-team, `privacy_officer`: RIPD Seção 26) · R2 ✅ (`tester#1`, `tester#2`) · R3+R4 ✅ (`developer#1`, `developer#2`) · R5 ✅ (`reviewer`: APROVADO COM RESSALVAS; `security`: APROVADO COM RESSALVAS; `privacy_officer`: VETO V5 levantado pelo Auto-Healer Tentativa 1 → **APROVADO** V1–V8; hardening NFKC + `X-Trace-Id` allowlist aplicados) · R6 ✅ (commits atômicos na `feature/fase3-f5-seguranca`; **496 passed**).
 
-### F6 — Execução (RAG de Protocolos: Vetorização, Busca Híbrida e Rastreabilidade de Fonte) · iniciada em 2026-12-10
-- **Branch:** `feature/fase3-f6-rag` (a partir de `feature/fase3-f5-seguranca`).
+### F6 — Execução (RAG de Protocolos: Vetorização, Busca Híbrida e Rastreabilidade de Fonte) · ✅ Concluída em 2026-12-10
+- **Branch:** `feature/fase3-f6-rag` (a partir de `feature/fase3-f5-seguranca`, `fbb9e41`).
 - **Plano:** `.agents/docs/plans/F06-rag-fontes.md` · **Triagem:** T2 (IA + RAG + Banco pgvector; sem UI).
 - **Acionados:** `ai_specialist`, `dba`, `tester`×2, `developer`×2, `security`, `reviewer`.
 - **Pulados:** `product_owner`/`analyst` (US-19 já fatiada), `privacy_officer` (corpus público/sintético; consulta passa por `pii_masker`), `designer`/`ux_reviewer`, `devops`.
-- **Rodadas:** R1 🔄 (`ai_specialist` + `dba`) · R2 ⏳ · R3 ⏳ · R4 ⏳ · R5 ⏳ · R6 ⏳.
+- **Rodadas:** R1 ✅ (`ai_specialist`: `ADR-013`, `vectorization.yaml`, `rag_gold.jsonl` 80 perguntas, `schemas/retrieval.py`, `ProtocolRetrieverPort`; `dba`: `db/knowledge_base.md`, `0002_protocol_chunks`) · R2 ✅ (`tester#1`, `tester#2`) · R3+R4 ✅ (`developer#1`, `developer#2`) · R5 ✅ (`reviewer`: APROVADO COM RESSALVAS; `security`: APROVADO COM RESSALVAS; hardening `sanitize_delimiters` aplicado em `query_rag.py`) · R6 ✅ (commits atômicos na `feature/fase3-f6-rag`; **550 passed**).
+
+### F7 — Execução (Assistente Médico com LangChain) · iniciada em 2026-12-10
+- **Branch:** `feature/fase3-f7-assistente` (a partir de `feature/fase3-f6-rag`).
+- **Plano:** `.agents/docs/plans/F07-assistente-langchain.md` (Alinhamento final: fine-tuned padrão, `gemini-4-hydrogen` fallback/candidato; **testes `llm_live` pulados por ordem do usuário** pois dependem da F3).
+- **Triagem:** T2 (IA + LangChain + PII sintética; sem UI, sem schema novo).
+- **Acionados:** `ai_specialist`, `tester`×2, `developer`×2, `security`, `privacy_officer`, `reviewer`.
+- **Pulados:** `product_owner`/`analyst`, `architect`, `dba`, `designer`/`ux_reviewer`, `devops`.
+- **Rodadas:** R1 🔄 (`ai_specialist`) · R2 ⏳ · R3 ⏳ · R4 ⏳ · R5 ⏳ · R6 ⏳.
