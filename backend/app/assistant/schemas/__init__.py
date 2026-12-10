@@ -12,6 +12,13 @@ from app.assistant.schemas.audit import (
     AuditEventType,
     FallbackReason,
 )
+from app.assistant.schemas.flow import (
+    DecisionCommand,
+    FlowStatus,
+    FlowUsageTotal,
+    NextAction,
+    NodeError,
+)
 from app.assistant.schemas.guardrails import (
     GuardrailResult,
     RefusalReason,
@@ -72,14 +79,19 @@ __all__ = [
     "CareSuggestionItem",
     "Citation",
     "ClinicalAlertItem",
+    "DecisionCommand",
     "DraftAnswer",
     "ExamStatus",
     "FallbackReason",
+    "FlowStatus",
+    "FlowUsageTotal",
     "GenerationRequest",
     "GenerationResult",
     "GuardrailResult",
     "ModelCandidate",
     "ModelKind",
+    "NextAction",
+    "NodeError",
     "Page",
     "PatientSnapshot",
     "PendingExam",

@@ -56,6 +56,8 @@ MODEL_LOADING_CODE: Final[str] = "AST-022"
 GENERATION_TIMEOUT_CODE: Final[str] = "AST-023"
 PROVIDER_ERROR_CODE: Final[str] = "AST-024"
 PROVIDER_TRUNCATED_CODE: Final[str] = "AST-026"
+INVALID_FLOW_STAGE_CODE: Final[str] = "AST-027"
+DUPLICATE_DECISION_CODE: Final[str] = "AST-028"
 CANDIDATE_INELIGIBLE_CODE: Final[str] = "AST-051"
 CANDIDATE_UNAVAILABLE_CODE: Final[str] = "AST-052"
 QUOTA_EXCEEDED_CODE: Final[str] = "AST-054"
@@ -64,6 +66,7 @@ PATIENT_NOT_FOUND_CODE: Final[str] = "AST-404"
 
 HTTP_BAD_REQUEST: Final[int] = 400
 HTTP_NOT_FOUND: Final[int] = 404
+HTTP_CONFLICT: Final[int] = 409
 HTTP_UNPROCESSABLE_ENTITY: Final[int] = 422
 HTTP_TOO_MANY_REQUESTS: Final[int] = 429
 HTTP_NOT_IMPLEMENTED: Final[int] = 501
@@ -312,6 +315,52 @@ class BudgetExceededError(AssistantDomainError):
         super().__init__(
             BUDGET_EXCEEDED_CODE,
             HTTP_SERVICE_UNAVAILABLE,
+            public_message or self.PUBLIC_MESSAGE,
+        )
+
+
+class FlowNotFoundError(AssistantDomainError):
+    """Fluxo de atendimento (`thread_id`) não encontrado no checkpointer (F8, AST-020, 404)."""
+
+    PUBLIC_MESSAGE: Final[str] = "Fluxo de atendimento não encontrado."
+
+    def __init__(
+        self,
+        thread_id: str | None = None,
+        public_message: str | None = None,
+    ) -> None:
+        del thread_id
+        super().__init__(
+            FLOW_NOT_FOUND_CODE,
+            HTTP_NOT_FOUND,
+            public_message or self.PUBLIC_MESSAGE,
+        )
+
+
+class InvalidFlowStageError(AssistantDomainError):
+    """Operação de fluxo (`advance`/`decide`) incompatível com o estágio atual (F8, AST-027, 409)."""
+
+    PUBLIC_MESSAGE: Final[str] = (
+        "A operação solicitada não é válida para o estágio atual do fluxo."
+    )
+
+    def __init__(self, public_message: str | None = None) -> None:
+        super().__init__(
+            INVALID_FLOW_STAGE_CODE,
+            HTTP_CONFLICT,
+            public_message or self.PUBLIC_MESSAGE,
+        )
+
+
+class DuplicateDecisionError(AssistantDomainError):
+    """Decisão médica já registrada para o fluxo informado (F8, AST-028, 409)."""
+
+    PUBLIC_MESSAGE: Final[str] = "Já existe uma decisão médica registrada para este fluxo."
+
+    def __init__(self, public_message: str | None = None) -> None:
+        super().__init__(
+            DUPLICATE_DECISION_CODE,
+            HTTP_CONFLICT,
             public_message or self.PUBLIC_MESSAGE,
         )
 
