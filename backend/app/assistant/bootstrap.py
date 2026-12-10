@@ -52,6 +52,8 @@ SECURITY_REGISTERED_STATE_FLAG: Final[str] = "assistant_security_registered"
 InitStep = Callable[[AssistantSettings], None]
 
 records_db_ready: bool = False
+retriever_ready: bool = False
+_embedding_model: object | None = None
 _init_lock = threading.Lock()
 _init_thread: threading.Thread | None = None
 
@@ -59,6 +61,42 @@ _init_thread: threading.Thread | None = None
 def is_records_db_ready() -> bool:
     """Indica se o banco de prontuários respondeu ao `SELECT 1` no startup."""
     return records_db_ready
+
+
+def is_retriever_ready() -> bool:
+    """Indica se o modelo de embeddings do retriever foi inicializado com sucesso no startup."""
+    return retriever_ready
+
+
+def init_retriever(settings: AssistantSettings | None = None) -> bool:
+    """
+    Inicializa o singleton de embeddings do `ProtocolRetriever` uma única vez (F6, 6.10).
+
+    Fail-safe: se `DATABASE_URL` estiver ausente, não baixa nem carrega o modelo; qualquer erro
+    é isolado, logado apenas por `error_type` e retorna `False` sem derrubar o backend.
+    """
+    global _embedding_model
+    resolved_settings = settings if settings is not None else _load_settings_safely()
+    if resolved_settings is None or resolved_settings.database_url is None:
+        logger.warning("retriever_unconfigured database_url_missing=true")
+        return False
+
+    try:
+        from app.assistant.retrieval.embeddings import (
+            DEFAULT_EMBEDDING_MODEL,
+            EmbeddingModel,
+        )
+
+        if _embedding_model is None:
+            model_name = resolved_settings.embedding_model or DEFAULT_EMBEDDING_MODEL
+            _embedding_model = EmbeddingModel(model_name=model_name)
+        return True
+    except Exception as error:  # noqa: BLE001 - falha isolada exigida pela ARCHITECTURE 5.3
+        logger.warning(
+            "retriever_init_failed error_type=%s",
+            type(error).__name__,
+        )
+        return False
 
 
 def _init_records_db_step(settings: AssistantSettings) -> None:
@@ -79,7 +117,22 @@ def _init_records_db_step(settings: AssistantSettings) -> None:
     logger.info("records_db_status ready=%s", records_db_ready)
 
 
-_INIT_STEPS: Final[list[InitStep]] = [_init_records_db_step]
+def _init_retriever_step(settings: AssistantSettings) -> None:
+    """Executa a inicialização fail-safe do retriever no startup e atualiza `retriever_ready`."""
+    global retriever_ready
+    try:
+        retriever_ready = bool(init_retriever(settings))
+    except Exception as error:  # noqa: BLE001 - falha isolada exigida pela ARCHITECTURE 5.3
+        retriever_ready = False
+        logger.warning(
+            "retriever_init_unexpected_error error_type=%s",
+            type(error).__name__,
+        )
+        return
+    logger.info("retriever_status ready=%s", retriever_ready)
+
+
+_INIT_STEPS: Final[list[InitStep]] = [_init_records_db_step, _init_retriever_step]
 
 
 def _load_settings_safely() -> AssistantSettings | None:
@@ -161,10 +214,11 @@ def init_assistant_resources() -> None:
     thread enquanto a primeira existir. Na F4, valida conectividade com o banco (`SELECT 1`)
     em segundo plano e registra `records_db_ready` sem derrubar o backend.
     """
-    global _init_thread, records_db_ready
+    global _init_thread, records_db_ready, retriever_ready
     settings = _load_settings_safely()
     if settings is None or not settings.assistant_enabled:
         records_db_ready = False
+        retriever_ready = False
         return
     with _init_lock:
         if _init_thread is not None:
