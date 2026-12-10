@@ -1,0 +1,538 @@
+<section class="assistant-models" aria-label="Modelo do Assistente Médico">
+  <!-- Cabeçalho da seção -->
+  <header class="am-header">
+    <div class="am-header__top">
+      <div>
+        <h2 class="am-header__title">Modelo do Assistente Médico</h2>
+        @if (overview(); as ov) {
+          <p class="am-header__meta">
+            <span class="mono-text">Scorecard v3 · {{ ov.scorecard_sha256 | slice:0:8 }}</span>
+            <span aria-hidden="true">·</span>
+            <span>
+              Ativo:
+              <strong class="mono-text">{{ ov.active_candidate_id }}</strong>
+              @if (ov.active_candidate_id === ov.default_candidate_id) {
+                <span class="badge badge-status-prod">Ativo (padrão)</span>
+              } @else {
+                <span class="badge badge-status-prod">Ativo</span>
+              }
+            </span>
+            <span aria-hidden="true">·</span>
+            <span>Fallback: <code class="mono-text">{{ ov.fallback_policy }}</code></span>
+          </p>
+        }
+      </div>
+
+      @if (modelStatus(); as ms) {
+        <div class="am-status-group" aria-live="polite">
+          <span class="am-status-pill">
+            <span
+              class="status-dot"
+              [class.status-dot--ok]="ms.status === 'READY'"
+              [class.status-dot--warn]="ms.status === 'COLD' || ms.status === 'LOADING'"
+              [class.status-dot--err]="ms.status === 'UNAVAILABLE'"
+              aria-hidden="true"
+            ></span>
+            <span>
+              @switch (ms.status) {
+                @case ('READY') { Pronto }
+                @case ('UNAVAILABLE') { Indisponível }
+                @default { Carregando... }
+              }
+            </span>
+          </span>
+
+          <span
+            class="badge"
+            [class]="ms.circuit.state === 'open' ? 'badge-risk-high' : ms.circuit.state === 'half_open' ? 'badge-risk-mid' : 'badge-risk-low'"
+          >
+            Circuito: {{ circuitLabel(ms.circuit.state) }}
+          </span>
+        </div>
+      }
+    </div>
+  </header>
+
+  <!-- Banner Produção em contingência -->
+  @if (isContingencyActive()) {
+    <div class="contingency-banner" role="status" aria-live="assertive">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+        <line x1="12" y1="9" x2="12" y2="13"/>
+        <line x1="12" y1="17" x2="12.01" y2="17"/>
+      </svg>
+      <div>
+        <strong class="contingency-banner__title">Produção em contingência</strong>
+        <p class="contingency-banner__text">
+          O modelo de contingência está operando temporariamente devido a falha do provedor ativo ou circuito aberto.
+          Consultas contendo código de paciente (PAC-XXX) permanecem bloqueadas de envio à API externa (AST-021).
+        </p>
+      </div>
+    </div>
+  }
+
+  <!-- Faixa de Monitoramento Operacional: Consumo do Gemini + Saúde do LLM -->
+  <div class="ops-grid">
+    <!-- Bloco Consumo do Gemini (FinOps) -->
+    <article class="ops-block">
+      <div class="ops-block__head">
+        <h3>Consumo do Gemini</h3>
+        @if (modelStatus()?.budget?.warning_80pct) {
+          <span class="badge badge-risk-mid">Alerta 80%</span>
+        }
+      </div>
+
+      @if (modelStatus(); as ms) {
+        <div class="budget-bars">
+          <div class="budget-row">
+            <div class="budget-row__labels">
+              <span>Orçamento diário</span>
+              <span class="mono-text">
+                US$ {{ ms.budget.daily_used_usd | number:'1.2-2' }} / US$ {{ ms.budget.daily_limit_usd | number:'1.2-2' }}
+                ({{ ms.budget.daily_used_pct | number:'1.1-1' }} %)
+              </span>
+            </div>
+            <div class="progress-track">
+              <div
+                class="progress-fill"
+                [class.progress-fill--warn]="ms.budget.daily_used_pct >= 80 && ms.budget.daily_used_pct < 100"
+                [class.progress-fill--err]="ms.budget.daily_used_pct >= 100"
+                [style.width.%]="ms.budget.daily_used_pct > 100 ? 100 : ms.budget.daily_used_pct"
+              ></div>
+            </div>
+          </div>
+
+          <div class="budget-row">
+            <div class="budget-row__labels">
+              <span>Orçamento mensal</span>
+              <span class="mono-text">
+                US$ {{ ms.budget.monthly_used_usd | number:'1.2-2' }} / US$ {{ ms.budget.monthly_limit_usd | number:'1.2-2' }}
+                ({{ ms.budget.monthly_used_pct | number:'1.1-1' }} %)
+              </span>
+            </div>
+            <div class="progress-track">
+              <div
+                class="progress-fill"
+                [class.progress-fill--warn]="ms.budget.monthly_used_pct >= 80 && ms.budget.monthly_used_pct < 100"
+                [class.progress-fill--err]="ms.budget.monthly_used_pct >= 100"
+                [style.width.%]="ms.budget.monthly_used_pct > 100 ? 100 : ms.budget.monthly_used_pct"
+              ></div>
+            </div>
+          </div>
+        </div>
+      } @else {
+        <div class="skeleton-box" style="width: 100%; height: 64px;"></div>
+      }
+
+      @if (overview()?.cost_projections_usd; as proj) {
+        <table class="projection-table">
+          <thead>
+            <tr>
+              <th>Volume mensal</th>
+              <th class="num-col">Projeção (US$)</th>
+              <th class="num-col">Projeção (R$)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>100 respostas</td>
+              <td class="num-col">US$ {{ proj['100_responses_month'] | number:'1.2-2' }}</td>
+              <td class="num-col">R$ {{ (proj['100_responses_month'] * brlRate) | number:'1.2-2' }}</td>
+            </tr>
+            <tr>
+              <td>300 respostas</td>
+              <td class="num-col">US$ {{ proj['300_responses_month'] | number:'1.2-2' }}</td>
+              <td class="num-col">R$ {{ (proj['300_responses_month'] * brlRate) | number:'1.2-2' }}</td>
+            </tr>
+            <tr>
+              <td>600 respostas</td>
+              <td class="num-col">US$ {{ proj['600_responses_month'] | number:'1.2-2' }}</td>
+              <td class="num-col">R$ {{ (proj['600_responses_month'] * brlRate) | number:'1.2-2' }}</td>
+            </tr>
+          </tbody>
+        </table>
+      }
+    </article>
+
+    <!-- Bloco Saúde do LLM (9.13) -->
+    <article class="ops-block">
+      <div class="ops-block__head">
+        <h3>Saúde do LLM</h3>
+        <div class="window-selector" role="group" aria-label="Janela de métricas">
+          @for (w of windows; track w) {
+            <button
+              type="button"
+              class="window-btn"
+              [class.window-btn--active]="selectedWindow() === w"
+              (click)="selectWindow(w)"
+            >
+              {{ w }}
+            </button>
+          }
+        </div>
+      </div>
+
+      @if (loadingMetrics()) {
+        <div class="metrics-skeleton">
+          <div class="skeleton-box" style="height: 44px;"></div>
+          <div class="skeleton-box" style="height: 44px;"></div>
+          <div class="skeleton-box" style="height: 44px;"></div>
+        </div>
+      } @else if (metricsError()) {
+        <p class="ops-empty">{{ metricsError() }}</p>
+      } @else if (metrics(); as m) {
+        <div class="metrics-grid">
+          <div class="kpi-cell">
+            <span class="kpi-cell__label">Requisições</span>
+            <strong class="kpi-cell__val">{{ m.total_requests }}</strong>
+          </div>
+          <div class="kpi-cell">
+            <span class="kpi-cell__label">Latência p50 / p95</span>
+            <strong class="kpi-cell__val">
+              {{ (m.latency_ms.p50 / 1000) | number:'1.1-1' }}s / {{ (m.latency_ms.p95 / 1000) | number:'1.1-1' }}s
+            </strong>
+          </div>
+          <div class="kpi-cell">
+            <span class="kpi-cell__label">Tokens médios (in/out)</span>
+            <strong class="kpi-cell__val">
+              {{ m.tokens_avg.input | number:'1.0-0' }} / {{ m.tokens_avg.output | number:'1.0-0' }}
+            </strong>
+          </div>
+          <div class="kpi-cell">
+            <span class="kpi-cell__label">Fallback / Recusa</span>
+            <strong class="kpi-cell__val">
+              {{ (m.rates.fallback_rate * 100) | number:'1.1-1' }}% / {{ (m.rates.refusal_rate * 100) | number:'1.1-1' }}%
+            </strong>
+          </div>
+          <div class="kpi-cell">
+            <span class="kpi-cell__label">Aprovação médica</span>
+            <strong class="kpi-cell__val">
+              {{ (m.drift_proxies.human_approval_rate * 100) | number:'1.0-0' }}% ({{ m.drift_proxies.human_decisions_count }})
+            </strong>
+          </div>
+          <div class="kpi-cell">
+            <span class="kpi-cell__label">RAG p50 / Sem base</span>
+            <strong class="kpi-cell__val">
+              {{ m.drift_proxies.retrieval_score_p50 | number:'1.2-2' }} / {{ (m.rates.no_source_rate * 100) | number:'1.1-1' }}%
+            </strong>
+          </div>
+        </div>
+
+        <p class="ops-footnote">
+          Indicador operacional sem PII. Retreinamento exige decisão humana.
+        </p>
+      }
+    </article>
+  </div>
+
+  <!-- Tabela comparativa de candidatos -->
+  <div class="table-container" data-density="compact">
+    @if (loadingOverview()) {
+      <div class="table-skeleton">
+        @for (row of skeletonRows; track row) {
+          <div class="skeleton-box" style="width: 100%; height: 36px;"></div>
+        }
+      </div>
+    } @else if (overviewError()) {
+      <div class="table-error" role="alert">
+        <p>{{ overviewError() }}</p>
+        <button type="button" class="btn btn-secondary btn-compact" (click)="loadOverview()">
+          Tentar novamente
+        </button>
+      </div>
+    } @else if (overview(); as ov) {
+      @if (ov.candidates.length === 0) {
+        <div class="table-empty">
+          <h3>Nenhum modelo registrado</h3>
+          <p>Execute a avaliação do scorecard para comparar candidatos.</p>
+        </div>
+      } @else {
+        <div class="table-scroll">
+          <table class="candidates-table">
+            <thead>
+              <tr>
+                <th>Candidato</th>
+                <th>Tipo / Busca</th>
+                <th class="num-col">Score</th>
+                <th>Grupos (A–D)</th>
+                <th class="num-col">p95 (quente)</th>
+                <th class="num-col">Cold start</th>
+                <th class="num-col">Custo / 1k</th>
+                <th class="num-col">Thinking</th>
+                <th>Gates</th>
+                <th>Ação</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (c of ov.candidates; track c.candidate_id) {
+                <tr
+                  class="candidate-row"
+                  [class.candidate-row--selected]="detailCandidate()?.candidate_id === c.candidate_id"
+                  (click)="openDetailDrawer(c)"
+                >
+                  <td>
+                    <div class="candidate-name">{{ c.display_name }}</div>
+                    <div class="candidate-id mono-text">{{ c.candidate_id }}</div>
+                    <div class="candidate-badges">
+                      @if (c.is_active) {
+                        <span class="badge badge-status-prod">
+                          {{ c.candidate_id === ov.default_candidate_id ? 'Ativo (padrão)' : 'Ativo' }}
+                        </span>
+                      }
+                      @if (c.is_recommended) {
+                        <span class="badge badge-recommended">Recomendado</span>
+                      }
+                      @if (!c.is_available && c.unavailable_reason !== 'paid_tier_unconfirmed') {
+                        <span class="badge badge-unavailable">Indisponível</span>
+                      }
+                      @if (c.requires_paid_tier && c.unavailable_reason === 'paid_tier_unconfirmed') {
+                        <span class="badge badge-risk-mid">Tier pago não confirmado</span>
+                      }
+                    </div>
+                  </td>
+
+                  <td>
+                    <div class="kind-cell">{{ kindLabel(c) }}</div>
+                    <div class="sub-cell mono-text">{{ c.retrieval_backend }}</div>
+                  </td>
+
+                  <td
+                    class="num-col"
+                    [class.best-val]="bestEligibleScore() !== null && c.composite_score === bestEligibleScore()"
+                  >
+                    {{ scoreDisplay(c.composite_score) | number:'1.1-1' }}
+                  </td>
+
+                  <td>
+                    <div class="scorecard-bars">
+                      @for (bar of getGroupBars(c); track bar.code) {
+                        <div class="scorecard-bar-row" [title]="bar.label + ': ' + (bar.value | number:'1.0-0')">
+                          <span class="scorecard-bar-code">{{ bar.code }}</span>
+                          <div class="scorecard-bar-track">
+                            <div
+                              class="scorecard-bar-fill"
+                              [class.scorecard-bar-fill--active]="c.is_active"
+                              [style.width.%]="bar.value"
+                            ></div>
+                          </div>
+                          <span class="scorecard-bar-val">{{ bar.value | number:'1.0-0' }}</span>
+                        </div>
+                      }
+                    </div>
+                  </td>
+
+                  <td class="num-col">
+                    {{ c.metrics.latency_p95_s !== null ? ((c.metrics.latency_p95_s | number:'1.1-1') + ' s') : '—' }}
+                  </td>
+
+                  <td class="num-col">
+                    {{ c.metrics.cold_start_s !== null && c.metrics.cold_start_s > 0 ? ((c.metrics.cold_start_s | number:'1.1-1') + ' s') : '—' }}
+                  </td>
+
+                  <td class="num-col">
+                    {{ c.metrics.cost_per_1k_usd !== null ? ('US$ ' + (c.metrics.cost_per_1k_usd | number:'1.2-2')) : '—' }}
+                  </td>
+
+                  <td class="num-col">
+                    {{ c.metrics.avg_thinking_tokens ? (c.metrics.avg_thinking_tokens | number:'1.0-0') : '—' }}
+                  </td>
+
+                  <td>
+                    @if (allGatesPassed(c) && !c.is_stale) {
+                      <span class="gate-pass">✓ Aprovado</span>
+                    } @else {
+                      <span class="gate-fail" [title]="c.is_stale ? 'Scorecard desatualizado' : firstFailedGateReason(c)">
+                        ✗ {{ c.is_stale ? 'Desatualizado' : 'Reprovado' }}
+                      </span>
+                    }
+                  </td>
+
+                  <td>
+                    @if (c.selectable) {
+                      <button
+                        type="button"
+                        class="btn btn-secondary btn-compact"
+                        [disabled]="isActivateDisabled(c)"
+                        [attr.aria-disabled]="isActivateDisabled(c)"
+                        [title]="getDisabledReason(c)"
+                        (click)="openActivateDialog(c, $event)"
+                      >
+                        Ativar
+                      </button>
+                    } @else {
+                      <span class="ref-only">Referência</span>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    }
+  </div>
+
+  <!-- Drawer de detalhes do candidato -->
+  @if (detailCandidate(); as dc) {
+    <div class="drawer-backdrop" (click)="closeDetailDrawer()">
+      <aside
+        class="drawer-panel is-open detail-drawer"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="detail-drawer-title"
+        (click)="$event.stopPropagation()"
+      >
+        <header class="detail-drawer__head">
+          <div>
+            <div class="text-label">Detalhes do Candidato</div>
+            <h3 id="detail-drawer-title">{{ dc.display_name }}</h3>
+            <span class="mono-text sub-cell">{{ dc.model_version }}</span>
+          </div>
+          <button type="button" class="btn btn-ghost btn-compact" (click)="closeDetailDrawer()" aria-label="Fechar detalhes">
+            Fechar
+          </button>
+        </header>
+
+        <div class="detail-drawer__body">
+          <div class="detail-section">
+            <div class="text-label">Scorecard por grupo</div>
+            @for (bar of getGroupBars(dc); track bar.code) {
+              <div class="detail-bar">
+                <div class="detail-bar__head">
+                  <span>{{ bar.code }} — {{ bar.label }}</span>
+                  <span class="mono-text">{{ bar.value | number:'1.1-1' }}</span>
+                </div>
+                <div class="progress-track">
+                  <div class="progress-fill" [style.width.%]="bar.value"></div>
+                </div>
+              </div>
+            }
+          </div>
+
+          <div class="detail-section">
+            <div class="text-label">Gates eliminatórios (P-049)</div>
+            <ul class="gates-list">
+              @for (gate of dc.gates; track gate.name) {
+                <li>
+                  <span [class]="gate.passed ? 'gate-pass' : 'gate-fail'">
+                    {{ gate.passed ? '✓' : '✗' }} {{ gate.name }}
+                  </span>
+                  @if (gate.reason) {
+                    <span class="sub-cell">{{ gate.reason }}</span>
+                  }
+                </li>
+              }
+            </ul>
+          </div>
+        </div>
+      </aside>
+    </div>
+  }
+
+  <!-- Modal de confirmação de ativação -->
+  @if (pendingCandidate(); as target) {
+    <div class="modal-backdrop" (click)="closeActivateDialog()">
+      <div
+        class="modal-dialog activate-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="activate-dialog-title"
+        (click)="$event.stopPropagation()"
+      >
+        <header class="activate-dialog__head">
+          <h3 id="activate-dialog-title">Ativar modelo do assistente?</h3>
+          <p class="sub-cell">
+            Troca auditada para <strong class="mono-text">{{ target.candidate_id }}</strong>
+          </p>
+        </header>
+
+        <table class="delta-table">
+          <thead>
+            <tr>
+              <th>Métrica</th>
+              <th class="num-col">Atual</th>
+              <th class="num-col">Novo</th>
+              <th class="num-col">Diferença</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Score composto</td>
+              <td class="num-col">
+                {{ activeCandidate() ? (scoreDisplay(activeCandidate()!.composite_score) | number:'1.1-1') : '—' }}
+              </td>
+              <td class="num-col">{{ scoreDisplay(target.composite_score) | number:'1.1-1' }}</td>
+              <td class="num-col">
+                {{ deltaScore(target) >= 0 ? '+' : '' }}{{ deltaScore(target) | number:'1.1-1' }} pts
+              </td>
+            </tr>
+            <tr>
+              <td>Latência p95</td>
+              <td class="num-col">
+                {{ activeCandidate()?.metrics?.latency_p95_s !== null && activeCandidate()?.metrics?.latency_p95_s !== undefined ? ((activeCandidate()!.metrics.latency_p95_s | number:'1.1-1') + ' s') : '—' }}
+              </td>
+              <td class="num-col">
+                {{ target.metrics.latency_p95_s !== null ? ((target.metrics.latency_p95_s | number:'1.1-1') + ' s') : '—' }}
+              </td>
+              <td class="num-col">
+                @if (deltaLatency(target) !== null) {
+                  {{ deltaLatency(target)! >= 0 ? '+' : '' }}{{ deltaLatency(target) | number:'1.1-1' }} s
+                } @else { — }
+              </td>
+            </tr>
+            <tr>
+              <td>Custo / 1k resp.</td>
+              <td class="num-col">
+                {{ activeCandidate()?.metrics?.cost_per_1k_usd !== null && activeCandidate()?.metrics?.cost_per_1k_usd !== undefined ? ('US$ ' + (activeCandidate()!.metrics.cost_per_1k_usd | number:'1.2-2')) : '—' }}
+              </td>
+              <td class="num-col">
+                {{ target.metrics.cost_per_1k_usd !== null ? ('US$ ' + (target.metrics.cost_per_1k_usd | number:'1.2-2')) : '—' }}
+              </td>
+              <td class="num-col">
+                @if (deltaCost(target) !== null) {
+                  {{ deltaCost(target)! >= 0 ? '+' : '' }}US$ {{ deltaCost(target) | number:'1.2-2' }}
+                } @else { — }
+              </td>
+            </tr>
+          </tbody>
+        </table>
+
+        @if (target.kind === 'api') {
+          <div class="activate-notice activate-notice--warn" role="note">
+            Ao ativar este candidato de API em tier pago, o contexto sintético de paciente passa a ser enviado à API do Google. Dados reais identificáveis permanecem proibidos.
+          </div>
+        } @else {
+          <div class="activate-notice activate-notice--local" role="note">
+            O carregamento do modelo fine-tuned será iniciado imediatamente via aquecimento (model-status).
+          </div>
+        }
+
+        @if (activationError()) {
+          <div class="table-error" role="alert">{{ activationError() }}</div>
+        }
+
+        <footer class="activate-dialog__footer">
+          <button type="button" class="btn btn-ghost" [disabled]="activating()" (click)="closeActivateDialog()">
+            Cancelar
+          </button>
+          <button
+            type="button"
+            class="btn btn-primary"
+            [disabled]="activating()"
+            [class.btn-loading]="activating()"
+            (click)="confirmActivation()"
+          >
+            {{ activating() ? 'Ativando...' : 'Confirmar ativação' }}
+          </button>
+        </footer>
+      </div>
+    </div>
+  }
+
+  <!-- Toast discreto -->
+  @if (toastMessage(); as toast) {
+    <div class="am-toast toast-notification" role="status" aria-live="polite">
+      <span>{{ toast }}</span>
+    </div>
+  }
+</section>

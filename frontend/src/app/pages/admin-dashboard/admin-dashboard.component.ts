@@ -6,11 +6,12 @@ import { DomSanitizer, SafeUrl } from '@angular/platform-browser';
 import { Router } from '@angular/router';
 import { AdminService } from '../../services/admin.service';
 import { AuthService } from '../../services/auth.service';
+import { AssistantModelsComponent } from '../../components/admin/assistant-models/assistant-models.component';
 
 @Component({
   selector: 'app-admin-dashboard',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, AssistantModelsComponent],
   templateUrl: './admin-dashboard.component.html',
   styleUrls: ['./admin-dashboard.component.scss']
 })
@@ -193,8 +194,9 @@ export class AdminDashboardComponent implements OnInit {
   }
 
   logout(): void {
-    this.authService.logout();
-    this.router.navigate(['/admin/login']);
+    this.authService.logout().subscribe(() => {
+      this.router.navigate(['/admin/login']);
+    });
   }
 
   setAsActive(disease: string, modelName: string): void {

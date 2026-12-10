@@ -1,0 +1,489 @@
+<div class="assistant-page">
+  <!-- Faixa fixa educational_notice (P-040 — não fechável, fora do scroll) -->
+  <div class="educational-banner" role="note" aria-label="Aviso educacional">
+    <div class="container educational-banner__inner">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="10"/>
+        <line x1="12" y1="16" x2="12" y2="12"/>
+        <line x1="12" y1="8" x2="12.01" y2="8"/>
+      </svg>
+      <span>{{ defaultNotice }}</span>
+    </div>
+  </div>
+
+  <!-- Cabeçalho da página -->
+  <header class="assistant-header">
+    <div class="container assistant-header__inner">
+      <div class="assistant-header__titles">
+        <h1 class="assistant-header__title">Assistente Médico</h1>
+        <p class="assistant-header__subtitle">
+          Apoio à decisão clínica baseado em protocolos institucionais
+        </p>
+      </div>
+
+      <div class="assistant-header__controls">
+        @if (modelStatus(); as ms) {
+          <div class="model-status-chip" aria-live="polite">
+            <span
+              class="model-status-chip__dot"
+              [class.dot--ready]="ms.status === 'READY'"
+              [class.dot--loading]="ms.status === 'COLD' || ms.status === 'LOADING'"
+              [class.dot--unavailable]="ms.status === 'UNAVAILABLE'"
+              aria-hidden="true"
+            ></span>
+            <span class="model-status-chip__label">
+              @switch (ms.status) {
+                @case ('READY') { Modelo pronto }
+                @case ('UNAVAILABLE') { Modelo indisponível }
+                @default { Carregando modelo... }
+              }
+            </span>
+            <span class="model-status-chip__id">{{ ms.candidate_id }}</span>
+            @if (ms.contingency_active) {
+              <span class="badge badge-risk-mid">Em contingência</span>
+            }
+          </div>
+        } @else {
+          <div class="model-status-chip" aria-live="polite">
+            <span class="model-status-chip__dot dot--loading" aria-hidden="true"></span>
+            <span class="model-status-chip__label">Verificando modelo...</span>
+          </div>
+        }
+
+        <button type="button" class="btn btn-secondary btn-compact" (click)="logout()">
+          Sair
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Abas mobile (< 1024px) -->
+  <div class="container mobile-tabs" role="tablist" aria-label="Painéis do assistente">
+    <button
+      type="button"
+      role="tab"
+      class="tab-btn"
+      [class.tab-btn--active]="activeMobileTab() === 'chat'"
+      [attr.aria-selected]="activeMobileTab() === 'chat'"
+      (click)="activeMobileTab.set('chat')"
+    >
+      Chat
+    </button>
+    <button
+      type="button"
+      role="tab"
+      class="tab-btn"
+      [class.tab-btn--active]="activeMobileTab() === 'flow'"
+      [attr.aria-selected]="activeMobileTab() === 'flow'"
+      (click)="activeMobileTab.set('flow'); activeSideTab.set('flow')"
+    >
+      Fluxo Clínico
+    </button>
+    <button
+      type="button"
+      role="tab"
+      class="tab-btn"
+      [class.tab-btn--active]="activeMobileTab() === 'alerts'"
+      [attr.aria-selected]="activeMobileTab() === 'alerts'"
+      (click)="activeMobileTab.set('alerts'); activeSideTab.set('alerts')"
+    >
+      Alertas ({{ alertsTotal() }})
+    </button>
+  </div>
+
+  <!-- Bancada 12 colunas -->
+  <div class="container workbench">
+    <!-- Coluna Principal (7 cols): Chat -->
+    <section
+      class="workbench__chat"
+      [class.mobile-hidden]="activeMobileTab() !== 'chat'"
+      aria-label="Consulta ao assistente médico"
+    >
+      <div class="chat-feed" aria-live="polite" aria-atomic="false">
+        @if (messages().length === 0 && !isAsking() && !waitingWarmup()) {
+          <div class="chat-empty">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+              <line x1="8" y1="9" x2="16" y2="9"/>
+              <line x1="8" y1="13" x2="14" y2="13"/>
+            </svg>
+            <h2>Nenhuma consulta nesta sessão</h2>
+            <p>Faça uma pergunta sobre protocolos clínicos ou informe um código PAC-XXX.</p>
+            <div class="chat-empty__suggestions">
+              @for (suggestion of promptSuggestions; track suggestion) {
+                <button
+                  type="button"
+                  class="btn btn-secondary btn-compact"
+                  (click)="applySuggestion(suggestion)"
+                >
+                  {{ suggestion }}
+                </button>
+              }
+            </div>
+          </div>
+        }
+
+        @for (turn of messages(); track turn.id) {
+          @if (turn.role === 'user') {
+            <article class="chat-turn chat-turn--user">
+              <div class="chat-turn__head">
+                <span class="text-label">Você</span>
+                @if (turn.patientCode) {
+                  <span class="patient-code-pill">{{ turn.patientCode }}</span>
+                }
+              </div>
+              <p class="chat-turn__user-text">{{ turn.text }}</p>
+            </article>
+          } @else {
+            <article class="chat-turn chat-turn--assistant">
+              <div class="chat-turn__head">
+                <span class="text-label">Resposta do assistente</span>
+                @if (turn.answer) {
+                  <app-guardrail-badge
+                    [requiresValidation]="turn.answer.requires_human_validation"
+                    [refusalReason]="turn.answer.refusal_reason"
+                    [hasCitations]="turn.answer.citations.length > 0"
+                  />
+                }
+                @if (turn.traceId) {
+                  <app-trace-id-chip [traceId]="turn.traceId" />
+                }
+              </div>
+
+              <div class="chat-turn__answer">{{ turn.text }}</div>
+
+              @if (turn.answer && turn.answer.citations.length > 0) {
+                <div class="chat-turn__citations">
+                  <div class="text-label">Fontes consultadas ({{ turn.answer.citations.length }})</div>
+                  <div class="citations-stack">
+                    @for (citation of turn.answer.citations; track citation.chunk_id; let idx = $index) {
+                      <app-citation-card [citation]="citation" [index]="idx + 1" />
+                    }
+                  </div>
+                </div>
+              }
+
+              <footer class="chat-turn__footer">
+                <div class="chat-turn__model-meta">
+                  <span>{{ turn.model }}</span>
+                  @if (turn.modelVersion) {
+                    <span>· {{ turn.modelVersion }}</span>
+                  }
+                </div>
+                <div class="chat-turn__notice" role="note" aria-label="Aviso educacional">
+                  {{ turn.answer?.educational_notice || defaultNotice }}
+                </div>
+              </footer>
+            </article>
+          }
+        }
+
+        @if (isAsking() || waitingWarmup()) {
+          <div class="chat-loading" aria-busy="true">
+            <div class="pulse-bars" aria-hidden="true">
+              <span class="pulse-bars__bar"></span>
+              <span class="pulse-bars__bar"></span>
+              <span class="pulse-bars__bar"></span>
+            </div>
+            <span class="chat-loading__text">
+              {{ waitingWarmup() ? 'Carregando modelo ativo — sua pergunta será enviada automaticamente...' : 'Consultando protocolos clínicos...' }}
+            </span>
+          </div>
+        }
+
+        @if (chatError(); as err) {
+          <div class="inline-error-banner" role="alert">
+            <div class="inline-error-banner__content">
+              <p class="inline-error-banner__msg">{{ err.message }}</p>
+              <div class="inline-error-banner__actions">
+                @if (err.traceId) {
+                  <app-trace-id-chip [traceId]="err.traceId" />
+                }
+                <button type="button" class="btn btn-secondary btn-compact" (click)="retryLastAsk()">
+                  Tentar novamente
+                </button>
+              </div>
+            </div>
+          </div>
+        }
+      </div>
+
+      <!-- Composer fixo na base -->
+      <form class="composer" (submit)="sendQuestion($event)">
+        <div class="composer__patient-row">
+          <div class="form-field composer__patient-field">
+            <label for="chat-patient-code" class="field-label">
+              Código do paciente (opcional)
+            </label>
+            <input
+              id="chat-patient-code"
+              type="text"
+              class="input-control input-mono"
+              [class.has-error]="!!chatPatientCodeError()"
+              placeholder="PAC-001"
+              [ngModel]="chatPatientCode()"
+              (ngModelChange)="onChatPatientCodeChange($event)"
+              name="chatPatientCode"
+              autocomplete="off"
+            />
+            <div class="field-helper" [class.error-text]="!!chatPatientCodeError()">
+              {{ chatPatientCodeError() || 'Informe apenas o código PAC-XXX. Não insira nome completo, CPF ou dados identificáveis.' }}
+            </div>
+          </div>
+        </div>
+
+        <div class="composer__question-row">
+          <div class="composer__textarea-wrap">
+            <label for="assistant-question" class="sr-only">Pergunta clínica</label>
+            <textarea
+              id="assistant-question"
+              class="input-control composer__textarea"
+              rows="2"
+              maxlength="1000"
+              placeholder="Digite sua pergunta sobre protocolos clínicos..."
+              [ngModel]="question()"
+              (ngModelChange)="question.set($event)"
+              (focus)="onQuestionFocus()"
+              name="question"
+            ></textarea>
+            <span
+              class="composer__counter"
+              [class.composer__counter--warn]="question().length >= 900"
+            >
+              {{ question().length }} / 1000
+            </span>
+          </div>
+
+          <button
+            type="submit"
+            class="btn btn-primary composer__submit"
+            [disabled]="!canSend()"
+            [class.btn-loading]="isAsking() || waitingWarmup()"
+            [attr.aria-busy]="isAsking() || waitingWarmup()"
+          >
+            @if (waitingWarmup()) {
+              Carregando o modelo...
+            } @else if (isAsking()) {
+              Enviando...
+            } @else {
+              Enviar
+            }
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <!-- Coluna Lateral Clínica (5 cols): Fluxo Clínico | Alertas -->
+    <aside
+      class="workbench__side"
+      [class.mobile-hidden]="activeMobileTab() === 'chat'"
+      aria-label="Fluxo clínico e alertas"
+    >
+      <div class="side-tabs" role="tablist">
+        <button
+          type="button"
+          role="tab"
+          class="tab-btn"
+          [class.tab-btn--active]="activeSideTab() === 'flow'"
+          [attr.aria-selected]="activeSideTab() === 'flow'"
+          (click)="activeSideTab.set('flow')"
+        >
+          Fluxo Clínico
+        </button>
+        <button
+          type="button"
+          role="tab"
+          class="tab-btn"
+          [class.tab-btn--active]="activeSideTab() === 'alerts'"
+          [attr.aria-selected]="activeSideTab() === 'alerts'"
+          (click)="activeSideTab.set('alerts')"
+        >
+          Alertas <span class="tab-count">({{ alertsTotal() }})</span>
+        </button>
+      </div>
+
+      @if (activeSideTab() === 'flow') {
+        <div class="flow-panel">
+          <form class="flow-intake-form" (submit)="startIntake($event)">
+            <div class="form-field flow-intake-form__field">
+              <label for="flow-patient-code" class="field-label">Código do paciente (PAC-XXX)</label>
+              <div class="flow-intake-form__row">
+                <input
+                  id="flow-patient-code"
+                  type="text"
+                  class="input-control input-mono"
+                  [class.has-error]="!!flowPatientCodeError()"
+                  placeholder="PAC-001"
+                  [ngModel]="flowPatientCode()"
+                  (ngModelChange)="onFlowPatientCodeChange($event)"
+                  name="flowPatientCode"
+                />
+                <button
+                  type="submit"
+                  class="btn btn-secondary"
+                  [disabled]="flowLoading()"
+                  [class.btn-loading]="flowLoading()"
+                >
+                  Iniciar fluxo
+                </button>
+              </div>
+              <div class="field-helper" [class.error-text]="!!flowPatientCodeError()">
+                {{ flowPatientCodeError() || 'Inicia triagem determinística e recuperação de protocolo.' }}
+              </div>
+            </div>
+          </form>
+
+          @if (flowError(); as ferr) {
+            <div class="inline-error-banner" role="alert">
+              <p class="inline-error-banner__msg">{{ ferr.message }}</p>
+              @if (ferr.traceId) {
+                <app-trace-id-chip [traceId]="ferr.traceId" />
+              }
+            </div>
+          }
+
+          @if (flowLoading() && !activeFlow()) {
+            <div class="flow-skeleton">
+              <div class="skeleton-box" style="width: 55%; height: 18px;"></div>
+              <div class="skeleton-box" style="width: 100%; height: 48px;"></div>
+              <div class="skeleton-box" style="width: 100%; height: 48px;"></div>
+            </div>
+          } @else if (!activeFlow()) {
+            <div class="flow-empty">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="6" y1="3" x2="6" y2="15"/>
+                <circle cx="18" cy="6" r="3"/>
+                <circle cx="6" cy="18" r="3"/>
+                <path d="M18 9a9 9 0 0 1-9 9"/>
+              </svg>
+              <h3>Nenhum fluxo em andamento</h3>
+              <p>Informe um código PAC-XXX acima ou abra um alerta clínico para iniciar a avaliação.</p>
+            </div>
+          } @else {
+            @if (activeFlow(); as flow) {
+              <div class="flow-card" aria-live="polite">
+                <div class="flow-card__head">
+                  <div class="flow-card__id-row">
+                    <span class="patient-code-pill">{{ flow.patient_code }}</span>
+                    @if (flow.decision_status === 'APROVADA') {
+                      <span class="badge badge-risk-low">Conduta aprovada</span>
+                    } @else if (flow.decision_status === 'REJEITADA') {
+                      <span class="badge badge-risk-high">Conduta rejeitada</span>
+                    } @else if (flow.next_action === 'await_human') {
+                      <span class="badge badge-risk-mid">Aguardando médico</span>
+                    }
+                  </div>
+                  @if (activeFlowTraceId(); as fTrace) {
+                    <app-trace-id-chip [traceId]="fTrace" />
+                  }
+                </div>
+
+                <ol class="flow-timeline">
+                  @for (step of flowTimeline(); track step.key; let i = $index) {
+                    <li class="flow-timeline__step" [class]="'flow-timeline__step--' + step.state">
+                      <span class="flow-timeline__num">0{{ i + 1 }}</span>
+                      <span class="flow-timeline__label">{{ step.label }}</span>
+                      @if (step.state === 'done') {
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="flow-timeline__check" aria-hidden="true">
+                          <polyline points="20 6 9 17 4 12"/>
+                        </svg>
+                      }
+                    </li>
+                  }
+                </ol>
+
+                @if (flow.alerts.length > 0) {
+                  <div class="flow-alerts">
+                    <div class="text-label">Alertas detectados ({{ flow.alerts.length }})</div>
+                    @for (al of flow.alerts; track al.rule_code) {
+                      <div class="flow-alert-item">
+                        <span class="badge" [class]="al.severity === 'HIGH' ? 'badge-risk-high' : al.severity === 'MEDIUM' ? 'badge-risk-mid' : 'badge-risk-low'">
+                          {{ al.severity === 'HIGH' ? 'Alto' : al.severity === 'MEDIUM' ? 'Moderado' : 'Baixo' }}
+                        </span>
+                        <div>
+                          <strong>{{ al.title }}</strong>
+                          <p>{{ al.description }}</p>
+                        </div>
+                      </div>
+                    }
+                  </div>
+                }
+
+                @if (flow.suggestion) {
+                  <div class="flow-suggestion">
+                    <div class="flow-suggestion__head">
+                      <span class="text-label">Sugestão do fluxo</span>
+                      <app-guardrail-badge
+                        [requiresValidation]="flow.suggestion.requires_human_validation"
+                        [refusalReason]="flow.suggestion.refusal_reason"
+                        [hasCitations]="flow.suggestion.citations.length > 0"
+                      />
+                    </div>
+                    <p class="flow-suggestion__text">{{ flow.suggestion.answer }}</p>
+                    @if (flow.suggestion.citations.length > 0) {
+                      <div class="citations-stack">
+                        @for (cit of flow.suggestion.citations; track cit.chunk_id; let idx = $index) {
+                          <app-citation-card [citation]="cit" [index]="idx + 1" />
+                        }
+                      </div>
+                    }
+                  </div>
+                }
+
+                <div class="flow-card__actions">
+                  @if (flow.next_action === 'advance') {
+                    <button
+                      type="button"
+                      class="btn btn-primary"
+                      [disabled]="flowLoading()"
+                      [class.btn-loading]="flowLoading()"
+                      (click)="advanceActiveFlow()"
+                    >
+                      Avançar fluxo
+                    </button>
+                  } @else if (flow.next_action === 'await_human') {
+                    <button
+                      type="button"
+                      class="btn btn-primary"
+                      [disabled]="!canDecide() || flowLoading()"
+                      [title]="canDecide() ? 'Abrir diálogo de validação médica' : 'Apenas o papel MEDICO pode aprovar ou rejeitar condutas'"
+                      (click)="openApprovalDialog()"
+                    >
+                      Avaliar conduta
+                    </button>
+                  }
+                </div>
+
+                <div class="flow-card__notice" role="note" aria-label="Aviso educacional">
+                  {{ flow.educational_notice || defaultNotice }}
+                </div>
+              </div>
+            }
+          }
+        </div>
+      } @else {
+        <app-alert-list
+          [alerts]="alerts()"
+          [total]="alertsTotal()"
+          [limit]="alertsLimit()"
+          [offset]="alertsOffset()"
+          [loading]="alertsLoading()"
+          [errorMessage]="alertsError()"
+          (pageChange)="loadAlerts($event)"
+          (openFlow)="openFlowFromAlert($event)"
+          (retry)="loadAlerts(alertsOffset())"
+        />
+      }
+    </aside>
+  </div>
+
+  <!-- Modal de aprovação de conduta -->
+  <app-approval-dialog
+    [open]="approvalDialogOpen()"
+    [flow]="activeFlow()"
+    [submitting]="decisionSubmitting()"
+    [errorMessage]="decisionError()"
+    (close)="closeApprovalDialog()"
+    (confirm)="submitDecision($event)"
+  />
+</div>
