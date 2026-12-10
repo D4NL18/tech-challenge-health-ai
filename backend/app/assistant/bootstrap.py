@@ -32,11 +32,9 @@ from typing import Final
 from fastapi import APIRouter, FastAPI
 from pydantic import ValidationError
 
-from app.assistant.errors import (
-    AssistantDisabledError,
-    AssistantDomainError,
-    assistant_domain_error_handler,
-)
+from app.assistant.errors import AssistantDisabledError
+from app.core.exception_handlers import register_exception_handlers
+from app.core.logging_config import TraceIdMiddleware, configure_logging
 from app.core.settings import AssistantSettings, get_settings
 from app.db.session import init_records_db
 
@@ -45,8 +43,9 @@ logger = logging.getLogger(__name__)
 ASSISTANT_API_PREFIX: Final[str] = "/api/v1/assistant"
 STUB_HTTP_METHODS: Final[list[str]] = ["GET", "POST", "PUT", "PATCH", "DELETE"]
 INIT_THREAD_NAME: Final[str] = "assistant-init"
-# Marcador em `app.state` que torna `register_assistant` idempotente por instância de app.
+# Marcadores em `app.state` que tornam o registro idempotente por instância de app.
 REGISTERED_STATE_FLAG: Final[str] = "assistant_registered"
+SECURITY_REGISTERED_STATE_FLAG: Final[str] = "assistant_security_registered"
 
 # Passos de inicialização em segundo plano, em ordem. Cada fase acrescenta o seu
 # (F4 `init_records_db`, F6 `init_retriever`, F7 `init_assistant_service` + aquecimento...).
@@ -114,15 +113,29 @@ def _build_stub_router() -> APIRouter:
     return router
 
 
+def register_security(app: FastAPI) -> None:
+    """
+    Registra os componentes transversais de segurança e observabilidade (F5, passo 5.8):
+    logging JSON estruturado, `TraceIdMiddleware` e handlers globais sem stack trace.
+    Idempotente por instância de `app`.
+    """
+    if getattr(app.state, SECURITY_REGISTERED_STATE_FLAG, False):
+        return
+    configure_logging()
+    app.add_middleware(TraceIdMiddleware)
+    register_exception_handlers(app)
+    setattr(app.state, SECURITY_REGISTERED_STATE_FLAG, True)
+
+
 def register_assistant(app: FastAPI) -> None:
     """
-    Liga o assistente ao app conforme as flags. F0: handler de erro de domínio + router stub 501
-    (com a flag desligada; enquanto não há rota real, também com a flag ligada).
+    Liga o assistente ao app conforme as flags. F0/F5: segurança transversal (`register_security`)
+    + router stub 501 (enquanto não há rota real da F9).
     Idempotente: a segunda chamada no mesmo app não registra nada.
     """
     if getattr(app.state, REGISTERED_STATE_FLAG, False):
         return
-    app.add_exception_handler(AssistantDomainError, assistant_domain_error_handler)
+    register_security(app)
     app.include_router(_build_stub_router())
     setattr(app.state, REGISTERED_STATE_FLAG, True)
     logger.info("assistant_registered enabled=%s mode=stub", _is_assistant_enabled())
