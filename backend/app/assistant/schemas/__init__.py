@@ -36,6 +36,12 @@ from app.assistant.schemas.records import (
     SuggestionDraft,
     SuggestionStatus,
 )
+from app.assistant.schemas.retrieval import (
+    ProtocolSourceType,
+    RetrievalConfidence,
+    RetrievalResult,
+    RetrievedChunk,
+)
 
 __all__ = [
     "DEFAULT_PAGE_LIMIT",
@@ -61,8 +67,12 @@ __all__ = [
     "Page",
     "PatientSnapshot",
     "PendingExam",
+    "ProtocolSourceType",
     "RecentExamResult",
     "RefusalReason",
+    "RetrievalConfidence",
+    "RetrievalResult",
+    "RetrievedChunk",
     "SuggestionDecision",
     "SuggestionDraft",
     "SuggestionStatus",

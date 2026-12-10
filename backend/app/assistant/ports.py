@@ -28,6 +28,11 @@ from app.assistant.schemas.records import (
     SuggestionDecision,
     SuggestionDraft,
 )
+from app.assistant.schemas.retrieval import (
+    ProtocolSourceType,
+    RetrievalResult,
+    RetrievedChunk,
+)
 
 
 @runtime_checkable
@@ -98,4 +103,28 @@ class PatientRecordsPort(Protocol):
         unresolved_only: bool = False,
     ) -> Page[ClinicalAlertItem]:
         """Lista alertas clínicos paginados, com filtros opcionais por paciente e pendência."""
+        ...
+
+
+@runtime_checkable
+class ProtocolRetrieverPort(Protocol):
+    """Fronteira de recuperação híbrida de protocolos clínicos e diretrizes (F6, ADR-013)."""
+
+    def retrieve(
+        self,
+        query: str,
+        k: int = 3,
+        source_types: Sequence[ProtocolSourceType] | None = None,
+    ) -> list[RetrievedChunk]:
+        """Retorna os `k` trechos mais relevantes com rastreabilidade de fonte."""
+        ...
+
+    def retrieve_with_stats(
+        self,
+        query: str,
+        k: int = 3,
+        source_types: Sequence[ProtocolSourceType] | None = None,
+        expand: bool = False,
+    ) -> RetrievalResult:
+        """Retorna trechos, telemetria, confiança determinística e suporte ao modo expandir (F8)."""
         ...

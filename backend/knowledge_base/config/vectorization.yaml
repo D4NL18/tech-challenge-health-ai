@@ -1,0 +1,112 @@
+# Configuração de Vetorização, Busca Híbrida e Ablação — Fase F6 (ADR-013)
+# Fonte única de parâmetros para ingestão offline, retriever online e avaliação de ablação.
+
+version: "1.0"
+adr_ref: "ADR-013"
+
+chunking:
+  chunk_size_tokens: 350
+  chunk_overlap_tokens: 50
+  respect_sentence_boundaries: true
+  keep_tables_intact: true
+  contextual_header_enabled: true
+  contextual_header_template: "Documento: {title} | Seção: {section_path}\n\n{content}"
+  chunk_id_hash: "sha1"
+  chunk_id_length: 16
+  content_dedup_hash: "sha256"
+
+embeddings:
+  dimension: 384
+  normalize_embeddings: true
+  default_model: "intfloat/multilingual-e5-small"
+  query_cache_max_size: 512
+  offline_in_production: true
+  candidate_models:
+    - id: "sentence-transformers/all-MiniLM-L6-v2"
+      approx_memory_mb: 90
+      query_prefix: ""
+      passage_prefix: ""
+      role: "baseline"
+    - id: "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+      approx_memory_mb: 470
+      query_prefix: ""
+      passage_prefix: ""
+      role: "candidate"
+    - id: "intfloat/multilingual-e5-small"
+      approx_memory_mb: 470
+      query_prefix: "query: "
+      passage_prefix: "passage: "
+      role: "candidate"
+
+retrieval:
+  mode: "hybrid"
+  rrf_k: 60
+  candidates: 20
+  default_k: 3
+  expand_k: 6
+  expand_candidates: 40
+  expand_uses_llm: false
+  expand_uses_rerank: false
+  expand_max_extra_db_calls: 1
+  query_timeout_s: 5.0
+  latency_budget_ms: 300
+  critical_latency_ms: 5000
+
+thresholds:
+  # Invariante: 0.0 <= rag_min_score <= rag_score_medium < rag_score_high <= 1.0
+  rag_min_score: 0.35
+  rag_score_medium: 0.55
+  rag_score_high: 0.75
+
+rerank:
+  enabled: false
+  model: "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1"
+  min_recall_gain_pp: 5.0
+
+file_search:
+  # Opcional (ADR-014 Adendo 2): pgvector é a fonte da verdade; sincronização desligada por padrão.
+  file_search_sync_enabled: false
+  store_name_prefix: "healthai-protocols-"
+  max_overlap_tokens: 0
+  exclude_quarantined: true
+
+ablation_grid:
+  dataset_path: "backend/evaluation/datasets/rag_gold.jsonl"
+  dev_split: "dev"
+  test_split: "test"
+  chunk_sizes_tokens: [250, 350, 500]
+  chunk_overlap_ratios: [0.0, 0.15]
+  models:
+    - "sentence-transformers/all-MiniLM-L6-v2"
+    - "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+    - "intfloat/multilingual-e5-small"
+  search_modes: ["vector", "hybrid"]
+  rerank_options: [false, true]
+  legacy_control:
+    name: "legacy_chroma_1000_200"
+    chunk_size_chars: 1000
+    chunk_overlap_chars: 200
+    model: "sentence-transformers/all-MiniLM-L6-v2"
+    search_mode: "vector"
+    contextual_header_enabled: false
+    rerank: false
+
+selection_rule:
+  primary_metric: "recall@3"
+  tiebreaker_metrics: ["mrr", "ndcg@5"]
+  max_retrieval_latency_ms: 300
+  max_query_model_memory_mb: 500
+  rerank_min_recall_gain_pp: 5.0
+
+calibration_rule:
+  rag_min_score:
+    min_unanswerable_refusal_rate: 0.90
+    max_answerable_recall_drop_pp: 2.0
+  rag_score_medium:
+    min_bound: "rag_min_score"
+  rag_score_high:
+    min_top3_hit_rate: 0.95
+    max_unanswerable_false_high_rate: 0.02
+  expand_mode:
+    optimize_metric: "recall@k_gain_over_default"
+    max_retrieval_latency_ms: 300
