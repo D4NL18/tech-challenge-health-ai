@@ -151,3 +151,17 @@ Triagem: T1 parcial, só Etapa 2, sem código. Acionados: `architect` (ADRs, BR-
 - **Acionados:** `dba`, `architect`, `privacy_officer`, `security`, `tester`×2, `developer`×2, `reviewer`.
 - **Pulados:** `product_owner` (US-17 já fatiada), `analyst` (P-040…P-052 vigentes), `ai_specialist` (sem LLM na F4), `designer`/`ux_reviewer` (sem UI), `devops` (projeto Supabase/keep-alive já configurados na F0).
 - **Rodadas:** R1 ✅ (`dba`, `architect`, `privacy_officer`) · Checkpoint (dispensado) · R2 ✅ (`tester#1`, `tester#2`) · R3 ✅ (`developer#1`, `developer#2`) · R4 ✅ (`developer#2`) · R5 ✅ (`reviewer`: APROVADO COM RESSALVAS; `privacy_officer`: APROVADO V1–V8; `security`: APROVADO COM RESSALVAS; ajustes de hardening aplicados: remoção de `assert` em `records_adapter.py`, `SET search_path = ''` no trigger e `USING (data_origin = 'synthetic')` na RLS de `patients`) · R6 ✅ (commits atômicos na `feature/fase3-f4-prontuario`; **410 passed** em `tests/db + tests/assistant + tests/api + tests/core`).
+
+### F5 — Execução (Segurança, Guardrails, Auditoria e Explainability) · ✅ Concluída em 2026-12-10
+- **Branch:** `feature/fase3-f5-seguranca` (a partir de `feature/fase3-f4-prontuario`, `bbd1b7a`).
+- **Plano:** `.agents/docs/plans/F05-seguranca-auditoria.md` · **Triagem:** T2 (Backend + Segurança + PII; sem UI, sem Banco novo).
+- **Acionados:** `security`, `architect`, `privacy_officer`, `tester`×2, `developer`×2, `reviewer`.
+- **Pulados:** `product_owner`/`analyst` (regras P-040…P-057 vigentes), `dba` (tabela `audit_events` pronta na F4), `designer`/`ux_reviewer` (sem UI), `devops`.
+- **Rodadas:** R1 ✅ (`architect`, `security`: `ADR-007` + 480 prompts red-team, `privacy_officer`: RIPD Seção 26) · R2 ✅ (`tester#1`, `tester#2`) · R3+R4 ✅ (`developer#1`, `developer#2`) · R5 ✅ (`reviewer`: APROVADO COM RESSALVAS; `security`: APROVADO COM RESSALVAS; `privacy_officer`: VETO V5 levantado pelo Auto-Healer Tentativa 1 → **APROVADO** V1–V8; hardening NFKC + `X-Trace-Id` allowlist aplicados) · R6 ✅ (commits atômicos na `feature/fase3-f5-seguranca`; **496 passed**).
+
+### F6 — Execução (RAG de Protocolos: Vetorização, Busca Híbrida e Rastreabilidade de Fonte) · iniciada em 2026-12-10
+- **Branch:** `feature/fase3-f6-rag` (a partir de `feature/fase3-f5-seguranca`).
+- **Plano:** `.agents/docs/plans/F06-rag-fontes.md` · **Triagem:** T2 (IA + RAG + Banco pgvector; sem UI).
+- **Acionados:** `ai_specialist`, `dba`, `tester`×2, `developer`×2, `security`, `reviewer`.
+- **Pulados:** `product_owner`/`analyst` (US-19 já fatiada), `privacy_officer` (corpus público/sintético; consulta passa por `pii_masker`), `designer`/`ux_reviewer`, `devops`.
+- **Rodadas:** R1 🔄 (`ai_specialist` + `dba`) · R2 ⏳ · R3 ⏳ · R4 ⏳ · R5 ⏳ · R6 ⏳.
