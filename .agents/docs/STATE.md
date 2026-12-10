@@ -174,9 +174,16 @@ Triagem: T1 parcial, só Etapa 2, sem código. Acionados: `architect` (ADRs, BR-
 - **Pulados:** `product_owner`/`analyst`, `architect`, `dba`, `designer`/`ux_reviewer`, `devops`.
 - **Rodadas:** R1 ✅ (`ai_specialist`) · R2 ✅ (`tester#1`, `tester#2`) · R3+R4 ✅ (`developer#1`, `developer#2`, `ai_specialist`) · R5 ✅ (`privacy_officer`: APROVADO COM RESSALVAS; `reviewer`: APROVADO COM RESSALVAS; `security`: APROVADO COM RESSALVAS; hardening aplicado: fail-closed `PaidTierGuard` em `contingency.py`/`provider.py`, remoção de `temperature` + `validate_external_patient_context` em `GeminiPgvectorEngine`, `canary_token` padrão em `ClinicalQAChain` e guarda de `patient_data_used`/`PAC-NNN` no cache do `AssistantService`) · R6 ✅ (commits atômicos na `feature/fase3-f7-assistente`; **654 passed**).
 
-### F8 — Execução (Fluxos Automatizados com LangGraph e Aprovação Humana) · iniciada em 2026-12-10
-- **Branch:** `feature/fase3-f8-langgraph` (a partir de `feature/fase3-f7-assistente`).
+### F8 — Execução (Fluxos Automatizados com LangGraph e Aprovação Humana) · ✅ Concluída em 2026-12-10
+- **Branch:** `feature/fase3-f8-langgraph` (a partir de `feature/fase3-f7-assistente`, `64cfccc`).
 - **Plano:** `.agents/docs/plans/F08-fluxos-langgraph.md` · **Triagem:** T2 (LangGraph + HITL + Regras P-045; sem UI, sem schema novo).
 - **Acionados:** `architect`, `ai_specialist`, `tester`×2, `developer`×2, `reviewer`.
 - **Pulados:** `product_owner`/`analyst`, `dba`, `security`, `privacy_officer` (coberto pelo teste de estado/logs sem PII), `designer`/`ux_reviewer`, `devops`.
-- **Rodadas:** R1 🔄 (`architect` + `ai_specialist`) · Checkpoint (dispensado por execução direta) · R2 ⏳ · R3+R4 ⏳ · R5 ⏳ · R6 ⏳.
+- **Rodadas:** R1 ✅ (`architect`: `schemas/flow.py`, `state.py`, `AST-020/027/028`, Adendo 3 ADR-004; `ai_specialist`: `alert_rules`, `interaction_rules`, `routing`) · Checkpoint (dispensado) · R2/R3/R4 ✅ (`developer#1`: `nodes`+`patient_intake_flow`, `developer#2`: `checkpointing`+`export_diagram`+`flow_service`, `tester#1`: 68/68, `tester#2`: 18/18 + `docs/fase3/diagramas/patient_intake_flow.mmd`) · R5 ✅ (`reviewer`: APROVADO COM RESSALVAS; ajuste R1 aplicado em `notify_team` para atribuir `HUMAN_DECISION` a `reviewed_by`) · R6 ✅ (commits atômicos na `feature/fase3-f8-langgraph`; **740 passed**).
+
+### F9 — Execução (API, Autenticação Cookie HttpOnly e Interface do Assistente) · iniciada em 2026-12-10
+- **Branch:** `feature/fase3-f9-api-ui` (a partir de `feature/fase3-f8-langgraph`).
+- **Plano:** `.agents/docs/plans/F09-api-auth-interface.md` · **Triagem:** T1 (Full-Stack: API FastAPI + Auth Cookie `__session` HttpOnly + UI Angular + Painel Admin de Modelos + Firebase Hosting same-origin).
+- **Acionados:** `architect`, `designer`, `security`, `privacy_officer`, `tester`×2, `developer`×2, `ux_reviewer`, `reviewer`.
+- **Pulados:** `product_owner`/`analyst` (US-21 fatiada), `dba` (sem schema novo), `devops` (deploy na F11).
+- **Rodadas:** R1 🔄 (`architect`, `designer`, `security`) · Checkpoint (dispensado por execução direta) · R2 ⏳ · R3 ⏳ · R4 ⏳ · R5 ⏳.
