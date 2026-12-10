@@ -181,9 +181,11 @@ Triagem: T1 parcial, só Etapa 2, sem código. Acionados: `architect` (ADRs, BR-
 - **Pulados:** `product_owner`/`analyst`, `dba`, `security`, `privacy_officer` (coberto pelo teste de estado/logs sem PII), `designer`/`ux_reviewer`, `devops`.
 - **Rodadas:** R1 ✅ (`architect`: `schemas/flow.py`, `state.py`, `AST-020/027/028`, Adendo 3 ADR-004; `ai_specialist`: `alert_rules`, `interaction_rules`, `routing`) · Checkpoint (dispensado) · R2/R3/R4 ✅ (`developer#1`: `nodes`+`patient_intake_flow`, `developer#2`: `checkpointing`+`export_diagram`+`flow_service`, `tester#1`: 68/68, `tester#2`: 18/18 + `docs/fase3/diagramas/patient_intake_flow.mmd`) · R5 ✅ (`reviewer`: APROVADO COM RESSALVAS; ajuste R1 aplicado em `notify_team` para atribuir `HUMAN_DECISION` a `reviewed_by`) · R6 ✅ (commits atômicos na `feature/fase3-f8-langgraph`; **740 passed**).
 
-### F9 — Execução (API, Autenticação Cookie HttpOnly e Interface do Assistente) · iniciada em 2026-12-10
-- **Branch:** `feature/fase3-f9-api-ui` (a partir de `feature/fase3-f8-langgraph`).
+### F9 — Execução (API, Autenticação Cookie HttpOnly e Interface do Assistente) · ✅ Concluída em 2026-12-10
+- **Branch:** `feature/fase3-f9-api-ui` (a partir de `feature/fase3-f8-langgraph`, `0f4c419`).
 - **Plano:** `.agents/docs/plans/F09-api-auth-interface.md` · **Triagem:** T1 (Full-Stack: API FastAPI + Auth Cookie `__session` HttpOnly + UI Angular + Painel Admin de Modelos + Firebase Hosting same-origin).
 - **Acionados:** `architect`, `designer`, `security`, `privacy_officer`, `tester`×2, `developer`×2, `ux_reviewer`, `reviewer`.
 - **Pulados:** `product_owner`/`analyst` (US-21 fatiada), `dba` (sem schema novo), `devops` (deploy na F11).
-- **Rodadas:** R1 🔄 (`architect`, `designer`, `security`) · Checkpoint (dispensado por execução direta) · R2 ⏳ · R3 ⏳ · R4 ⏳ · R5 ⏳.
+- **Rodadas:** R1 ✅ (`architect`, `designer`, `security`) · Checkpoint (dispensado) · R2+R3 ✅ (`developer#1` Backend: **768 passed**; `developer#2` Frontend: `npm run build` código 0, 0 JWT em `localStorage`) · R4 ✅ (`privacy_officer`, `ux_reviewer`, `reviewer` APROVADOS COM RESSALVAS; `security` B1/B2/B3 em `admin.py` + `returnUrl` + `daily_quota` corrigidos → reauditoria **APROVADO**) · R5 ✅ (commits atômicos na `feature/fase3-f9-api-ui`; **768 passed** + `npm run build` exit 0).
+
+**Resumo F4 → F9 (2026-12-10):** Todas as fases **F4, F5, F6, F7, F8 e F9** concluídas em cadeia sequencial limpa a partir de `feature/fase3-f2-anonimizacao` (sem `push`; WIP da F3 preservado em `git stash`). Próximos passos: finalizar F3 no Colab, rodar testes `llm_live` da F7, mesclar com `feature/fase3` e avançar para F10/F11.
