@@ -1,0 +1,43 @@
+"""Contratos de domínio do Assistente Médico (Fase 3)."""
+
+from app.assistant.schemas.records import (
+    DEFAULT_PAGE_LIMIT,
+    MAX_PAGE_LIMIT,
+    PATIENT_CODE_PATTERN,
+    ActiveDiagnosis,
+    ActiveMedication,
+    AlertDraft,
+    AlertSeverity,
+    AuditEventRecord,
+    CareSuggestionItem,
+    ClinicalAlertItem,
+    ExamStatus,
+    Page,
+    PatientSnapshot,
+    PendingExam,
+    RecentExamResult,
+    SuggestionDecision,
+    SuggestionDraft,
+    SuggestionStatus,
+)
+
+__all__ = [
+    "DEFAULT_PAGE_LIMIT",
+    "MAX_PAGE_LIMIT",
+    "PATIENT_CODE_PATTERN",
+    "ActiveDiagnosis",
+    "ActiveMedication",
+    "AlertDraft",
+    "AlertSeverity",
+    "AuditEventRecord",
+    "CareSuggestionItem",
+    "ClinicalAlertItem",
+    "ExamStatus",
+    "Page",
+    "PatientSnapshot",
+    "PendingExam",
+    "RecentExamResult",
+    "SuggestionDecision",
+    "SuggestionDraft",
+    "SuggestionStatus",
+]

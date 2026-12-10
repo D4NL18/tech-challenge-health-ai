@@ -51,6 +51,7 @@ CANDIDATE_INELIGIBLE_CODE: Final[str] = "AST-051"
 CANDIDATE_UNAVAILABLE_CODE: Final[str] = "AST-052"
 PATIENT_NOT_FOUND_CODE: Final[str] = "AST-404"
 
+HTTP_NOT_FOUND: Final[int] = 404
 HTTP_NOT_IMPLEMENTED: Final[int] = 501
 
 
@@ -96,6 +97,16 @@ class AssistantDisabledError(AssistantDomainError):
 
     def __init__(self) -> None:
         super().__init__(ASSISTANT_DISABLED_CODE, HTTP_NOT_IMPLEMENTED, self.PUBLIC_MESSAGE)
+
+
+class PatientNotFound(AssistantDomainError):
+    """Paciente não localizada na base sintética de prontuários (F4, AST-404)."""
+
+    PUBLIC_MESSAGE: Final[str] = "Paciente não encontrada no prontuário."
+
+    def __init__(self, patient_code: str | None = None) -> None:
+        del patient_code
+        super().__init__(PATIENT_NOT_FOUND_CODE, HTTP_NOT_FOUND, self.PUBLIC_MESSAGE)
 
 
 async def assistant_domain_error_handler(request: Request, exc: Exception) -> JSONResponse:
