@@ -1,18 +1,27 @@
-import { Injectable } from '@angular/core';
-import { CanActivate, Router, UrlTree } from '@angular/router';
+import { inject } from '@angular/core';
+import { CanActivateFn, Router } from '@angular/router';
+import { map } from 'rxjs';
 import { AuthService } from '../services/auth.service';
+import { UserRole } from '../models/assistant.models';
 
-@Injectable({
-  providedIn: 'root'
-})
-export class AuthGuard implements CanActivate {
-  constructor(private authService: AuthService, private router: Router) {}
+export const authGuard: CanActivateFn = (route, state) => {
+  const authService = inject(AuthService);
+  const router = inject(Router);
+  const requiredRoles = (route.data?.['roles'] as UserRole[] | undefined) ?? [];
 
-  canActivate(): boolean | UrlTree {
-    if (this.authService.isAuthenticated()) {
+  return authService.ensureSession().pipe(
+    map((user) => {
+      if (!user) {
+        return router.createUrlTree(['/admin/login'], {
+          queryParams: { returnUrl: state.url }
+        });
+      }
+
+      if (requiredRoles.length > 0 && !requiredRoles.includes(user.role)) {
+        return router.parseUrl(user.role === 'MEDICO' ? '/assistant' : '/admin/dashboard');
+      }
+
       return true;
-    }
-    // Redireciona pro login se não estiver logado
-    return this.router.parseUrl('/admin/login');
-  }
-}
+    })
+  );
+};

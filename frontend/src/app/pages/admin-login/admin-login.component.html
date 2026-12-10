@@ -1,21 +1,22 @@
 <div class="login-wrapper">
   <div class="login-card">
     <div class="login-card__header">
-      <div class="page-kicker">Acesso Restrito · Governança & Auditoria</div>
-      <h1 class="login-card__title">HealthAI Admin</h1>
-      <p class="login-card__subtitle">Auditoria de Classificadores e Algoritmos Genéticos</p>
+      <div class="page-kicker">Acesso Restrito · Equipe Clínica e Administração</div>
+      <h1 class="login-card__title">HealthAI Acesso</h1>
+      <p class="login-card__subtitle">Autenticação segura para Assistente Médico e Painel de Modelos</p>
     </div>
 
     <form class="login-card__form" (submit)="onSubmit($event)">
       <div class="login-card__input-group">
-        <label class="login-card__label" for="username">Usuário Administrador</label>
+        <label class="login-card__label" for="username">Usuário</label>
         <input 
           type="text" 
           id="username" 
           name="username" 
           class="login-card__input" 
           [(ngModel)]="username" 
-          placeholder="ex: admin" 
+          placeholder="ex: dra.silva ou admin" 
+          autocomplete="username"
           required>
       </div>
 

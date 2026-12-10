@@ -1,46 +1,79 @@
-import { Injectable } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable, tap } from 'rxjs';
+import { Observable, catchError, finalize, map, of, tap } from 'rxjs';
 import { environment } from '../../environments/environment';
+import { ApiEnvelope, AuthUser, UserRole } from '../models/assistant.models';
 
 @Injectable({
   providedIn: 'root'
 })
 export class AuthService {
-  private apiUrl = `${environment.apiUrl}/admin`;
-  private tokenKey = 'admin_jwt_token';
+  private readonly http = inject(HttpClient);
+  private readonly authUrl = `${environment.secureApiUrl}/auth`;
 
-  constructor(private http: HttpClient) {}
+  private readonly _user = signal<AuthUser | null>(null);
+  private readonly _sessionChecked = signal<boolean>(false);
 
-  login(username: string, password: string): Observable<any> {
-    const formData = new URLSearchParams();
-    formData.set('username', username);
-    formData.set('password', password);
+  readonly user = this._user.asReadonly();
+  readonly isAuthenticated = computed(() => this._user() !== null);
 
-    return this.http.post<any>(`${this.apiUrl}/login`, formData.toString(), {
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' }
-    }).pipe(
-      tap(res => {
-        if (res && res.access_token) {
-          this.setToken(res.access_token);
-        }
+  login(username: string, password: string): Observable<ApiEnvelope<AuthUser>> {
+    return this.http
+      .post<ApiEnvelope<AuthUser>>(`${this.authUrl}/login`, { username, password })
+      .pipe(
+        tap((res) => {
+          this._user.set(res.data);
+          this._sessionChecked.set(true);
+        })
+      );
+  }
+
+  me(): Observable<ApiEnvelope<AuthUser>> {
+    return this.http.get<ApiEnvelope<AuthUser>>(`${this.authUrl}/me`).pipe(
+      tap((res) => {
+        this._user.set(res.data);
+        this._sessionChecked.set(true);
       })
     );
   }
 
-  logout(): void {
-    localStorage.removeItem(this.tokenKey);
+  ensureSession(): Observable<AuthUser | null> {
+    if (this._sessionChecked() && this._user() !== null) {
+      return of(this._user());
+    }
+
+    return this.me().pipe(
+      map((res) => res.data),
+      catchError(() => {
+        this._user.set(null);
+        this._sessionChecked.set(true);
+        return of(null);
+      })
+    );
   }
 
-  setToken(token: string): void {
-    localStorage.setItem(this.tokenKey, token);
+  logout(): Observable<ApiEnvelope<{ logged_out: boolean }>> {
+    return this.http
+      .post<ApiEnvelope<{ logged_out: boolean }>>(`${this.authUrl}/logout`, {})
+      .pipe(
+        catchError(() =>
+          of({
+            data: { logged_out: true },
+            meta: { timestamp: new Date().toISOString(), trace_id: 'local-logout' }
+          })
+        ),
+        finalize(() => {
+          this._user.set(null);
+          this._sessionChecked.set(true);
+        })
+      );
   }
 
-  getToken(): string | null {
-    return localStorage.getItem(this.tokenKey);
-  }
-
-  isAuthenticated(): boolean {
-    return !!this.getToken();
+  hasRole(...roles: UserRole[]): boolean {
+    const current = this._user();
+    if (!current) {
+      return false;
+    }
+    return roles.includes(current.role);
   }
 }

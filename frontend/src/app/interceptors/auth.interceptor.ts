@@ -1,17 +1,20 @@
 import { HttpInterceptorFn } from '@angular/common/http';
-import { inject } from '@angular/core';
-import { AuthService } from '../services/auth.service';
+import { environment } from '../../environments/environment';
 
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
-  const authService = inject(AuthService);
-  const token = authService.getToken();
+  const isSecureApi =
+    req.url.startsWith('/api') || req.url.startsWith(environment.secureApiUrl);
 
-  if (token) {
-    const clonedReq = req.clone({
-      headers: req.headers.set('Authorization', `Bearer ${token}`)
-    });
-    return next(clonedReq);
+  if (!isSecureApi) {
+    return next(req);
   }
 
-  return next(req);
+  const clonedReq = req.clone({
+    withCredentials: true,
+    setHeaders: {
+      'X-Requested-With': 'XMLHttpRequest'
+    }
+  });
+
+  return next(clonedReq);
 };
