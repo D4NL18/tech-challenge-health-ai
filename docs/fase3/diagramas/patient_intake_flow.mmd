@@ -1,0 +1,43 @@
+---
+config:
+  flowchart:
+    curve: linear
+---
+graph TD;
+	__start__([<p>__start__</p>]):::first
+	load_patient_context(load_patient_context)
+	check_pending_exams(check_pending_exams)
+	raise_alerts(raise_alerts)
+	retrieve_protocols(retrieve_protocols)
+	expand_search(expand_search)
+	draft_care_suggestion(draft_care_suggestion<hr/><small><em>__interrupt = before</em></small>)
+	safety_review(safety_review)
+	no_basis(no_basis)
+	escalate(escalate)
+	human_approval(human_approval)
+	persist_decision(persist_decision)
+	notify_team(notify_team)
+	__end__([<p>__end__</p>]):::last
+	__start__ --> load_patient_context;
+	check_pending_exams -.-> raise_alerts;
+	check_pending_exams -.-> retrieve_protocols;
+	draft_care_suggestion --> safety_review;
+	escalate --> notify_team;
+	expand_search -. &nbsp;generate&nbsp; .-> draft_care_suggestion;
+	expand_search -.-> no_basis;
+	human_approval --> persist_decision;
+	load_patient_context --> check_pending_exams;
+	no_basis --> notify_team;
+	persist_decision --> notify_team;
+	raise_alerts --> retrieve_protocols;
+	retrieve_protocols -. &nbsp;generate&nbsp; .-> draft_care_suggestion;
+	retrieve_protocols -.-> expand_search;
+	retrieve_protocols -.-> no_basis;
+	safety_review -. &nbsp;revise&nbsp; .-> draft_care_suggestion;
+	safety_review -.-> escalate;
+	safety_review -.-> human_approval;
+	notify_team --> __end__;
+	expand_search -.-> expand_search;
+	classDef default fill:#f2f0ff,line-height:1.2
+	classDef first fill-opacity:0
+	classDef last fill:#bfb6fc
