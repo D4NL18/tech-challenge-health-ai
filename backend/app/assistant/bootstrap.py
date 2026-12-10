@@ -38,6 +38,7 @@ from app.assistant.errors import (
     assistant_domain_error_handler,
 )
 from app.core.settings import AssistantSettings, get_settings
+from app.db.session import init_records_db
 
 logger = logging.getLogger(__name__)
 
@@ -47,13 +48,39 @@ INIT_THREAD_NAME: Final[str] = "assistant-init"
 # Marcador em `app.state` que torna `register_assistant` idempotente por instância de app.
 REGISTERED_STATE_FLAG: Final[str] = "assistant_registered"
 
-# Passos de inicialização em segundo plano, em ordem. Vazio na F0; cada fase acrescenta o seu
+# Passos de inicialização em segundo plano, em ordem. Cada fase acrescenta o seu
 # (F4 `init_records_db`, F6 `init_retriever`, F7 `init_assistant_service` + aquecimento...).
 InitStep = Callable[[AssistantSettings], None]
-_INIT_STEPS: Final[list[InitStep]] = []
 
+records_db_ready: bool = False
 _init_lock = threading.Lock()
 _init_thread: threading.Thread | None = None
+
+
+def is_records_db_ready() -> bool:
+    """Indica se o banco de prontuários respondeu ao `SELECT 1` no startup."""
+    return records_db_ready
+
+
+def _init_records_db_step(settings: AssistantSettings) -> None:
+    """
+    Valida conectividade com o banco de prontuários (`SELECT 1`) sem derrubar o startup.
+    Nunca loga `DATABASE_URL` nem credenciais (RIPD V6).
+    """
+    global records_db_ready
+    try:
+        records_db_ready = bool(init_records_db(settings))
+    except Exception as error:  # noqa: BLE001 - falha isolada exigida pela ARCHITECTURE 5.3
+        records_db_ready = False
+        logger.warning(
+            "records_db_init_unexpected_error error_type=%s",
+            type(error).__name__,
+        )
+        return
+    logger.info("records_db_status ready=%s", records_db_ready)
+
+
+_INIT_STEPS: Final[list[InitStep]] = [_init_records_db_step]
 
 
 def _load_settings_safely() -> AssistantSettings | None:
@@ -118,11 +145,13 @@ def init_assistant_resources() -> None:
     """
     Dispara a inicialização dos recursos do assistente numa thread daemon e retorna na hora.
     Flag desligada (ou configuração inválida): não faz nada. Idempotente: não cria uma segunda
-    thread enquanto a primeira existir. F0: a lista de passos está vazia (no-op).
+    thread enquanto a primeira existir. Na F4, valida conectividade com o banco (`SELECT 1`)
+    em segundo plano e registra `records_db_ready` sem derrubar o backend.
     """
-    global _init_thread
+    global _init_thread, records_db_ready
     settings = _load_settings_safely()
     if settings is None or not settings.assistant_enabled:
+        records_db_ready = False
         return
     with _init_lock:
         if _init_thread is not None:
