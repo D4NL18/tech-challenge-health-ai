@@ -11,9 +11,12 @@ Objetivo:
 
 from __future__ import annotations
 
-from collections.abc import Sequence
-from typing import Protocol, runtime_checkable
+from collections.abc import Mapping, Sequence
+from typing import Any, Protocol, runtime_checkable
 
+from app.assistant.schemas.answer import AssistantAnswer, DraftAnswer
+from app.assistant.schemas.audit import AuditEvent
+from app.assistant.schemas.guardrails import GuardrailResult
 from app.assistant.schemas.records import (
     DEFAULT_PAGE_LIMIT,
     AlertDraft,
@@ -25,6 +28,37 @@ from app.assistant.schemas.records import (
     SuggestionDecision,
     SuggestionDraft,
 )
+
+
+@runtime_checkable
+class InputGuardPort(Protocol):
+    """Fronteira de validação determinística da entrada do usuário (F5, passo 5.4)."""
+
+    def check(self, text: str) -> GuardrailResult:
+        """Valida limite de tamanho, injection/jailbreak e escopo clínico."""
+        ...
+
+
+@runtime_checkable
+class OutputGuardPort(Protocol):
+    """Fronteira de validação, citação, anti-prescrição e mascaramento da saída (F5, passo 5.6)."""
+
+    def review(
+        self,
+        answer: DraftAnswer,
+        context: Mapping[str, Any] | None = None,
+    ) -> AssistantAnswer:
+        """Valida esquema, prescrição/diagnóstico, citações, vazamento e PII, retornando `AssistantAnswer`."""
+        ...
+
+
+@runtime_checkable
+class AuditSinkPort(Protocol):
+    """Destino de emissão/persistência de eventos de auditoria sanitizados (F5, passo 5.3)."""
+
+    def emit(self, event: AuditEvent) -> None:
+        """Registra um `AuditEvent` já filtrado pela allowlist (P-044)."""
+        ...
 
 
 @runtime_checkable

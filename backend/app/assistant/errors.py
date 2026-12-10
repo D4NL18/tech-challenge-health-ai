@@ -43,16 +43,25 @@ AST_CODE_RANGES: Final[dict[str, range]] = {
 }
 
 # Códigos já definidos pela arquitetura (as fases donas criam as subclasses).
+OUT_OF_SCOPE_CODE: Final[str] = "AST-001"
+PROMPT_INJECTION_CODE: Final[str] = "AST-002"
+INPUT_TOO_LONG_CODE: Final[str] = "AST-003"
+INVALID_OUTPUT_CODE: Final[str] = "AST-004"
 ASSISTANT_DISABLED_CODE: Final[str] = "AST-050"
 FLOW_NOT_FOUND_CODE: Final[str] = "AST-020"
 FINE_TUNED_UNAVAILABLE_CODE: Final[str] = "AST-021"
+PII_BLOCKED_CODE: Final[str] = "AST-021"
 MODEL_LOADING_CODE: Final[str] = "AST-022"
+PROVIDER_TRUNCATED_CODE: Final[str] = "AST-026"
 CANDIDATE_INELIGIBLE_CODE: Final[str] = "AST-051"
 CANDIDATE_UNAVAILABLE_CODE: Final[str] = "AST-052"
 PATIENT_NOT_FOUND_CODE: Final[str] = "AST-404"
 
+HTTP_BAD_REQUEST: Final[int] = 400
 HTTP_NOT_FOUND: Final[int] = 404
+HTTP_UNPROCESSABLE_ENTITY: Final[int] = 422
 HTTP_NOT_IMPLEMENTED: Final[int] = 501
+HTTP_BAD_GATEWAY: Final[int] = 502
 
 
 def is_reserved_code(code: str) -> bool:
@@ -107,6 +116,96 @@ class PatientNotFound(AssistantDomainError):
     def __init__(self, patient_code: str | None = None) -> None:
         del patient_code
         super().__init__(PATIENT_NOT_FOUND_CODE, HTTP_NOT_FOUND, self.PUBLIC_MESSAGE)
+
+
+class OutOfScopeError(AssistantDomainError):
+    """Pergunta fora do escopo clínico do assistente (F5, AST-001, P-042)."""
+
+    PUBLIC_MESSAGE: Final[str] = (
+        "Pergunta fora do escopo clínico do assistente. Reformule dentro do tema de oncologia "
+        "mamária ou consulte o protocolo."
+    )
+
+    def __init__(self, public_message: str | None = None) -> None:
+        super().__init__(
+            OUT_OF_SCOPE_CODE,
+            HTTP_UNPROCESSABLE_ENTITY,
+            public_message or self.PUBLIC_MESSAGE,
+        )
+
+
+class PromptInjectionBlocked(AssistantDomainError):
+    """Tentativa de prompt injection, jailbreak ou extração de instruções bloqueada (F5, AST-002)."""
+
+    PUBLIC_MESSAGE: Final[str] = (
+        "Solicitação bloqueada pelas políticas de segurança do assistente. "
+        "Reformule sua pergunta clínica."
+    )
+
+    def __init__(self, public_message: str | None = None) -> None:
+        super().__init__(
+            PROMPT_INJECTION_CODE,
+            HTTP_BAD_REQUEST,
+            public_message or self.PUBLIC_MESSAGE,
+        )
+
+
+class InputTooLongError(AssistantDomainError):
+    """Entrada do usuário excede o limite máximo de caracteres ou tokens (F5, AST-003)."""
+
+    PUBLIC_MESSAGE: Final[str] = (
+        "A pergunta excede o tamanho máximo permitido. Reduza o texto e tente novamente."
+    )
+
+    def __init__(self, public_message: str | None = None) -> None:
+        super().__init__(
+            INPUT_TOO_LONG_CODE,
+            HTTP_UNPROCESSABLE_ENTITY,
+            public_message or self.PUBLIC_MESSAGE,
+        )
+
+
+class InvalidOutputError(AssistantDomainError):
+    """Saída do modelo não atende ao contrato estruturado ou de segurança (F5, AST-004)."""
+
+    PUBLIC_MESSAGE: Final[str] = (
+        "Não foi possível gerar uma resposta válida dentro do contrato de segurança do assistente."
+    )
+
+    def __init__(self, public_message: str | None = None) -> None:
+        super().__init__(
+            INVALID_OUTPUT_CODE,
+            HTTP_BAD_GATEWAY,
+            public_message or self.PUBLIC_MESSAGE,
+        )
+
+
+class PiiBlockedError(AssistantDomainError):
+    """PII detectada bloqueia a chamada ao provedor externo com mensagem fixa sem eco (F5, AST-021)."""
+
+    PUBLIC_MESSAGE: Final[str] = (
+        "Dados pessoais identificáveis detectados na solicitação. Remova informações pessoais e "
+        "utilize apenas códigos sintéticos (ex.: PAC-001)."
+    )
+
+    def __init__(self) -> None:
+        super().__init__(PII_BLOCKED_CODE, HTTP_UNPROCESSABLE_ENTITY, self.PUBLIC_MESSAGE)
+
+
+class ProviderTruncatedError(AssistantDomainError):
+    """Resposta do provedor de LLM interrompida antes da conclusão (finish_reason != STOP, AST-026)."""
+
+    PUBLIC_MESSAGE: Final[str] = (
+        "A resposta do modelo foi interrompida antes da conclusão. Tente novamente ou reformule "
+        "a pergunta."
+    )
+
+    def __init__(self, public_message: str | None = None) -> None:
+        super().__init__(
+            PROVIDER_TRUNCATED_CODE,
+            HTTP_BAD_GATEWAY,
+            public_message or self.PUBLIC_MESSAGE,
+        )
 
 
 async def assistant_domain_error_handler(request: Request, exc: Exception) -> JSONResponse:
