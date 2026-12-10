@@ -1,1 +1,1 @@
-"""Testes da área db (Fase 3)."""
+"""Suíte de testes da camada de persistência e repositórios (Fase 3 / F4)."""
