@@ -50,18 +50,26 @@ INVALID_OUTPUT_CODE: Final[str] = "AST-004"
 ASSISTANT_DISABLED_CODE: Final[str] = "AST-050"
 FLOW_NOT_FOUND_CODE: Final[str] = "AST-020"
 FINE_TUNED_UNAVAILABLE_CODE: Final[str] = "AST-021"
+ASSISTANT_UNAVAILABLE_CODE: Final[str] = "AST-021"
 PII_BLOCKED_CODE: Final[str] = "AST-021"
 MODEL_LOADING_CODE: Final[str] = "AST-022"
+GENERATION_TIMEOUT_CODE: Final[str] = "AST-023"
+PROVIDER_ERROR_CODE: Final[str] = "AST-024"
 PROVIDER_TRUNCATED_CODE: Final[str] = "AST-026"
 CANDIDATE_INELIGIBLE_CODE: Final[str] = "AST-051"
 CANDIDATE_UNAVAILABLE_CODE: Final[str] = "AST-052"
+QUOTA_EXCEEDED_CODE: Final[str] = "AST-054"
+BUDGET_EXCEEDED_CODE: Final[str] = "AST-055"
 PATIENT_NOT_FOUND_CODE: Final[str] = "AST-404"
 
 HTTP_BAD_REQUEST: Final[int] = 400
 HTTP_NOT_FOUND: Final[int] = 404
 HTTP_UNPROCESSABLE_ENTITY: Final[int] = 422
+HTTP_TOO_MANY_REQUESTS: Final[int] = 429
 HTTP_NOT_IMPLEMENTED: Final[int] = 501
 HTTP_BAD_GATEWAY: Final[int] = 502
+HTTP_SERVICE_UNAVAILABLE: Final[int] = 503
+HTTP_GATEWAY_TIMEOUT: Final[int] = 504
 
 
 def is_reserved_code(code: str) -> bool:
@@ -204,6 +212,106 @@ class ProviderTruncatedError(AssistantDomainError):
         super().__init__(
             PROVIDER_TRUNCATED_CODE,
             HTTP_BAD_GATEWAY,
+            public_message or self.PUBLIC_MESSAGE,
+        )
+
+
+class AssistantUnavailableError(AssistantDomainError):
+    """Modelo ou motor do assistente indisponível sem contingência liberada (F7, AST-021, 503)."""
+
+    PUBLIC_MESSAGE: Final[str] = (
+        "O modelo do assistente médico está temporariamente indisponível. Tente novamente em "
+        "instantes."
+    )
+
+    def __init__(self, public_message: str | None = None) -> None:
+        super().__init__(
+            ASSISTANT_UNAVAILABLE_CODE,
+            HTTP_SERVICE_UNAVAILABLE,
+            public_message or self.PUBLIC_MESSAGE,
+        )
+
+
+class ModelLoadingError(AssistantDomainError):
+    """Modelo fine-tuned em cold start / carregamento no `healthai-llm` (F7, AST-022, 503)."""
+
+    PUBLIC_MESSAGE: Final[str] = (
+        "O modelo do assistente médico está sendo carregado. Tente novamente em alguns segundos."
+    )
+
+    def __init__(self, retry_after_s: int = 30, public_message: str | None = None) -> None:
+        self.retry_after_s = max(1, int(retry_after_s))
+        super().__init__(
+            MODEL_LOADING_CODE,
+            HTTP_SERVICE_UNAVAILABLE,
+            public_message or self.PUBLIC_MESSAGE,
+        )
+
+
+class GenerationTimeoutError(AssistantDomainError):
+    """Tempo limite excedido durante a geração de resposta pelo motor de LLM (F7, AST-023, 504)."""
+
+    PUBLIC_MESSAGE: Final[str] = (
+        "O tempo limite para geração da resposta foi excedido. Tente novamente com uma pergunta "
+        "mais objetiva."
+    )
+
+    def __init__(self, public_message: str | None = None) -> None:
+        super().__init__(
+            GENERATION_TIMEOUT_CODE,
+            HTTP_GATEWAY_TIMEOUT,
+            public_message or self.PUBLIC_MESSAGE,
+        )
+
+
+class ProviderError(AssistantDomainError):
+    """Falha transitória ou operacional no provedor de LLM (F7, AST-024, 503)."""
+
+    PUBLIC_MESSAGE: Final[str] = (
+        "O provedor de inteligência artificial encontrou uma falha temporária. Tente novamente "
+        "em instantes."
+    )
+
+    def __init__(self, public_message: str | None = None) -> None:
+        super().__init__(
+            PROVIDER_ERROR_CODE,
+            HTTP_SERVICE_UNAVAILABLE,
+            public_message or self.PUBLIC_MESSAGE,
+        )
+
+
+class QuotaExceededError(AssistantDomainError):
+    """Cota diária ou limite de taxa de solicitações atingido antes da chamada ao LLM (F7, AST-054, 429)."""
+
+    PUBLIC_MESSAGE: Final[str] = (
+        "Limite de solicitações ao assistente atingido. Tente novamente mais tarde."
+    )
+
+    def __init__(
+        self,
+        retry_after_s: int | None = None,
+        public_message: str | None = None,
+    ) -> None:
+        self.retry_after_s = max(1, int(retry_after_s)) if retry_after_s is not None else None
+        super().__init__(
+            QUOTA_EXCEEDED_CODE,
+            HTTP_TOO_MANY_REQUESTS,
+            public_message or self.PUBLIC_MESSAGE,
+        )
+
+
+class BudgetExceededError(AssistantDomainError):
+    """Teto de custo diário ou mensal do provedor externo atingido (F7, AST-055, 503)."""
+
+    PUBLIC_MESSAGE: Final[str] = (
+        "O serviço de contingência do assistente atingiu o limite operacional de uso. "
+        "Tente novamente mais tarde."
+    )
+
+    def __init__(self, public_message: str | None = None) -> None:
+        super().__init__(
+            BUDGET_EXCEEDED_CODE,
+            HTTP_SERVICE_UNAVAILABLE,
             public_message or self.PUBLIC_MESSAGE,
         )
 

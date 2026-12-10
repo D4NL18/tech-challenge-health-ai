@@ -17,6 +17,11 @@ from typing import Any, Protocol, runtime_checkable
 from app.assistant.schemas.answer import AssistantAnswer, DraftAnswer
 from app.assistant.schemas.audit import AuditEvent
 from app.assistant.schemas.guardrails import GuardrailResult
+from app.assistant.schemas.llm import (
+    GenerationRequest,
+    GenerationResult,
+    ModelCandidate,
+)
 from app.assistant.schemas.records import (
     DEFAULT_PAGE_LIMIT,
     AlertDraft,
@@ -127,4 +132,57 @@ class ProtocolRetrieverPort(Protocol):
         expand: bool = False,
     ) -> RetrievalResult:
         """Retorna trechos, telemetria, confiança determinística e suporte ao modo expandir (F8)."""
+        ...
+
+
+@runtime_checkable
+class AnswerEnginePort(Protocol):
+    """Motor de resposta uniforme para candidatos locais e API Gemini (F7, ADR-014)."""
+
+    @property
+    def candidate(self) -> ModelCandidate:
+        """Candidato de modelo associado a este motor."""
+        ...
+
+    @property
+    def needs_pre_retrieval(self) -> bool:
+        """True quando o motor espera trechos pré-recuperados via pgvector."""
+        ...
+
+    async def generate(self, request: GenerationRequest) -> GenerationResult:
+        """Executa a geração estruturada e retorna `GenerationResult` com uso e evidências."""
+        ...
+
+
+@runtime_checkable
+class ChatModelProviderPort(Protocol):
+    """Provedor responsável por resolver o candidato ativo e fornecer motores de resposta (F7 7.1)."""
+
+    def resolve_active(self) -> ModelCandidate:
+        """Resolve o `ModelCandidate` ativo conforme Store -> recomendado -> settings."""
+        ...
+
+    def get_engine(self, candidate: ModelCandidate | None = None) -> AnswerEnginePort:
+        """Retorna o `AnswerEnginePort` para o candidato informado ou para o ativo."""
+        ...
+
+    def is_available(self, candidate: ModelCandidate) -> bool:
+        """Verifica disponibilidade do candidato sem acordar serviço frio nem chamar API."""
+        ...
+
+    def last_model_used(self) -> str | None:
+        """Retorna o identificador do último modelo efetivamente utilizado (P-048)."""
+        ...
+
+
+@runtime_checkable
+class CareSuggestionDrafterPort(Protocol):
+    """Gerador estruturado de rascunhos de sugestão de conduta (F7 7.5, consumido pela F8)."""
+
+    async def draft(
+        self,
+        snapshot: PatientSnapshot,
+        chunks: Sequence[RetrievedChunk],
+    ) -> SuggestionDraft:
+        """Elabora um `SuggestionDraft` fundamentado, sempre com validação humana obrigatória."""
         ...
