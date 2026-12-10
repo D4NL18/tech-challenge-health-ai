@@ -32,6 +32,9 @@ from typing import Final
 from fastapi import APIRouter, FastAPI
 from pydantic import ValidationError
 
+from app.api.envelope import ApiCacheControlMiddleware
+from app.api.routers import admin as legacy_admin_router
+from app.api.routers import admin_audit, admin_models, assistant as assistant_router, auth as auth_router
 from app.assistant.errors import AssistantDisabledError
 from app.core.exception_handlers import register_exception_handlers
 from app.core.logging_config import TraceIdMiddleware, configure_logging
@@ -168,13 +171,14 @@ def _build_stub_router() -> APIRouter:
 
 def register_security(app: FastAPI) -> None:
     """
-    Registra os componentes transversais de segurança e observabilidade (F5, passo 5.8):
-    logging JSON estruturado, `TraceIdMiddleware` e handlers globais sem stack trace.
+    Registra os componentes transversais de segurança e observabilidade (F5 5.8 + F9 9.3):
+    logging JSON estruturado, `TraceIdMiddleware`, `ApiCacheControlMiddleware` e handlers globais.
     Idempotente por instância de `app`.
     """
     if getattr(app.state, SECURITY_REGISTERED_STATE_FLAG, False):
         return
     configure_logging()
+    app.add_middleware(ApiCacheControlMiddleware)
     app.add_middleware(TraceIdMiddleware)
     register_exception_handlers(app)
     setattr(app.state, SECURITY_REGISTERED_STATE_FLAG, True)
@@ -182,16 +186,31 @@ def register_security(app: FastAPI) -> None:
 
 def register_assistant(app: FastAPI) -> None:
     """
-    Liga o assistente ao app conforme as flags. F0/F5: segurança transversal (`register_security`)
-    + router stub 501 (enquanto não há rota real da F9).
+    Liga o assistente ao app conforme as flags (F9 9.6):
+      - Sempre registra segurança transversal (`register_security`) e `auth.router` (`/api/auth/*`);
+      - Com `assistant_enabled=True`: registra `assistant`, `admin_audit`, `admin_models` e
+        o alias `/api/admin/*` do router legado;
+      - Com `assistant_enabled=False` (ou config inválida): mantém o router stub 501 `AST-050`.
     Idempotente: a segunda chamada no mesmo app não registra nada.
     """
     if getattr(app.state, REGISTERED_STATE_FLAG, False):
         return
     register_security(app)
-    app.include_router(_build_stub_router())
+    app.include_router(auth_router.router)
+
+    enabled = _is_assistant_enabled()
+    if enabled:
+        app.include_router(assistant_router.router)
+        app.include_router(admin_audit.router)
+        app.include_router(admin_models.router)
+        app.include_router(legacy_admin_router.router, prefix="/api")
+        mode = "live"
+    else:
+        app.include_router(_build_stub_router())
+        mode = "stub"
+
     setattr(app.state, REGISTERED_STATE_FLAG, True)
-    logger.info("assistant_registered enabled=%s mode=stub", _is_assistant_enabled())
+    logger.info("assistant_registered enabled=%s mode=%s", enabled, mode)
 
 
 def _run_init_steps(settings: AssistantSettings) -> None:

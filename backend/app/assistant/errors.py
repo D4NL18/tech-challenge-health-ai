@@ -60,6 +60,7 @@ INVALID_FLOW_STAGE_CODE: Final[str] = "AST-027"
 DUPLICATE_DECISION_CODE: Final[str] = "AST-028"
 CANDIDATE_INELIGIBLE_CODE: Final[str] = "AST-051"
 CANDIDATE_UNAVAILABLE_CODE: Final[str] = "AST-052"
+PAID_TIER_REQUIRED_CODE: Final[str] = "AST-053"
 QUOTA_EXCEEDED_CODE: Final[str] = "AST-054"
 BUDGET_EXCEEDED_CODE: Final[str] = "AST-055"
 PATIENT_NOT_FOUND_CODE: Final[str] = "AST-404"
@@ -360,6 +361,49 @@ class DuplicateDecisionError(AssistantDomainError):
     def __init__(self, public_message: str | None = None) -> None:
         super().__init__(
             DUPLICATE_DECISION_CODE,
+            HTTP_CONFLICT,
+            public_message or self.PUBLIC_MESSAGE,
+        )
+
+
+class CandidateIneligibleError(AssistantDomainError):
+    """Candidato inelegível, não selecionável ou com scorecard desatualizado (F9, AST-051, 422)."""
+
+    PUBLIC_MESSAGE: Final[str] = (
+        "O modelo selecionado não é elegível para ativação ou possui scorecard desatualizado."
+    )
+
+    def __init__(self, public_message: str | None = None) -> None:
+        super().__init__(
+            CANDIDATE_INELIGIBLE_CODE,
+            HTTP_UNPROCESSABLE_ENTITY,
+            public_message or self.PUBLIC_MESSAGE,
+        )
+
+
+class CandidateUnavailableError(AssistantDomainError):
+    """Candidato indisponível no ambiente atual (F9, AST-052, 409)."""
+
+    PUBLIC_MESSAGE: Final[str] = "O modelo selecionado não está disponível no ambiente atual."
+
+    def __init__(self, public_message: str | None = None) -> None:
+        super().__init__(
+            CANDIDATE_UNAVAILABLE_CODE,
+            HTTP_CONFLICT,
+            public_message or self.PUBLIC_MESSAGE,
+        )
+
+
+class PaidTierRequiredError(AssistantDomainError):
+    """Candidato de API exige tier pago não confirmado pelo PaidTierGuard (F9, AST-053, 409)."""
+
+    PUBLIC_MESSAGE: Final[str] = (
+        "A ativação deste modelo de API requer confirmação ativa de tier pago."
+    )
+
+    def __init__(self, public_message: str | None = None) -> None:
+        super().__init__(
+            PAID_TIER_REQUIRED_CODE,
             HTTP_CONFLICT,
             public_message or self.PUBLIC_MESSAGE,
         )
