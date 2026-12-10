@@ -30,6 +30,24 @@ VALIDATION_PUBLIC_MESSAGE: Final[str] = "Dados de entrada inválidos."
 INTERNAL_PUBLIC_MESSAGE: Final[str] = "Erro interno inesperado. Tente novamente mais tarde."
 
 
+class ApiHttpError(Exception):
+    """Erro HTTP padronizado (auth, CSRF, rate limit) renderizado no envelope `{error, code, trace_id}`."""
+
+    def __init__(
+        self,
+        *,
+        status_code: int,
+        code: str,
+        message: str,
+        retry_after_s: int | None = None,
+    ) -> None:
+        super().__init__(message)
+        self.status_code = int(status_code)
+        self.code = code
+        self.message = message
+        self.retry_after_s = max(1, int(retry_after_s)) if retry_after_s is not None else None
+
+
 def _resolve_trace_id(request: Request) -> str:
     """
     Obtém o `trace_id` desta requisição HTTP (priorizando `request.state` e header validado,
@@ -54,11 +72,41 @@ def _response_with_trace(
     status_code: int,
     content: dict[str, Any],
     trace_id: str,
+    extra_headers: dict[str, str] | None = None,
 ) -> JSONResponse:
+    headers = {TRACE_ID_HEADER: trace_id}
+    if extra_headers:
+        headers.update(extra_headers)
     return JSONResponse(
         status_code=status_code,
         content=content,
-        headers={TRACE_ID_HEADER: trace_id},
+        headers=headers,
+    )
+
+
+async def handle_api_http_error(request: Request, exc: Exception) -> JSONResponse:
+    """Traduz `ApiHttpError` em `{error, code, trace_id}` com `Retry-After` quando aplicável."""
+    if not isinstance(exc, ApiHttpError):
+        raise exc
+
+    trace_id = _resolve_trace_id(request)
+    logger.warning(
+        "api_http_error code=%s status=%s path=%s trace_id=%s",
+        exc.code,
+        exc.status_code,
+        request.url.path,
+        trace_id,
+    )
+    extra_headers = {"Retry-After": str(exc.retry_after_s)} if exc.retry_after_s is not None else None
+    return _response_with_trace(
+        exc.status_code,
+        {
+            "error": exc.message,
+            "code": exc.code,
+            "trace_id": trace_id,
+        },
+        trace_id,
+        extra_headers=extra_headers,
     )
 
 
@@ -77,7 +125,9 @@ async def handle_assistant_domain_error(request: Request, exc: Exception) -> JSO
     )
     payload = exc.to_payload()
     payload["trace_id"] = trace_id
-    return _response_with_trace(exc.http_status, payload, trace_id)
+    retry_after = getattr(exc, "retry_after_s", None)
+    extra_headers = {"Retry-After": str(retry_after)} if retry_after is not None else None
+    return _response_with_trace(exc.http_status, payload, trace_id, extra_headers=extra_headers)
 
 
 async def handle_request_validation_error(request: Request, exc: Exception) -> JSONResponse:
@@ -139,6 +189,7 @@ async def handle_unexpected_exception(request: Request, exc: Exception) -> JSONR
 
 def register_exception_handlers(app: FastAPI) -> None:
     """Registra os handlers globais padronizados na aplicação FastAPI."""
+    app.add_exception_handler(ApiHttpError, handle_api_http_error)
     app.add_exception_handler(AssistantDomainError, handle_assistant_domain_error)
     app.add_exception_handler(RequestValidationError, handle_request_validation_error)
     app.add_exception_handler(Exception, handle_unexpected_exception)

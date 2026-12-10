@@ -139,6 +139,22 @@ class AssistantSettings(BaseSettings):
     doctor_username: str | None = None
     doctor_password: SecretStr | None = None
 
+    # Autenticação HTTPOnly Cookie (`__session`) e RBAC (F9, ADR-008) — sem defaults inseguros.
+    jwt_secret: SecretStr | None = None
+    jwt_expire_minutes: int = Field(default=120, ge=1)
+    admin_username: str | None = None
+    admin_password: SecretStr | None = None
+    cookie_secure: bool = True
+    allow_bearer_transition: bool = False
+    llm_rate_limit_per_minute: int = Field(default=10, ge=1)
+
+    # Limiares de observabilidade e drift para AssistantMetricsService (F9 9.13).
+    metrics_low_confidence_threshold: float = Field(default=0.3, ge=0.0, le=1.0)
+    metrics_low_confidence_rate_alert: float = Field(default=0.25, ge=0.0, le=1.0)
+    metrics_slow_retrieval_s_threshold: float = Field(default=5.0, gt=0.0)
+    metrics_zero_docs_rate_alert: float = Field(default=0.20, ge=0.0, le=1.0)
+    metrics_latency_p95_alert_ms: float = Field(default=40000.0, gt=0.0)
+
     @field_validator("assistant_default_candidate")
     @classmethod
     def validate_default_candidate(cls, candidate: str | None) -> str | None:

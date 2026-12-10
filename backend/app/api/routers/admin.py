@@ -1,74 +1,64 @@
 import os
+import re
 import glob
 import json
-import jwt
-from datetime import datetime, timedelta
-from typing import Optional
-from fastapi import APIRouter, Depends, HTTPException, status, Request
-from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
+from pathlib import Path
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import FileResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 from dotenv import load_dotenv
+
+from app.api.envelope import ok
+from app.assistant.errors import CandidateIneligibleError
+from app.core.exception_handlers import ApiHttpError
+from app.core.security import (
+    AUTH_INVALID_CREDENTIALS_CODE,
+    AuthUser,
+    Role,
+    authenticate,
+    create_access_token,
+    require_csrf_header,
+    require_role,
+    set_auth_cookie,
+)
+from app.core.settings import get_settings
+
+_SAFE_MATRIX_FILENAME = re.compile(r"^[A-Za-z0-9._-]+\.png$")
 
 # Carrega variáveis de ambiente
 load_dotenv()
 
-ADMIN_USERNAME = os.getenv("ADMIN_USERNAME", "admin")
-ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "admin")
-JWT_SECRET = os.getenv("JWT_SECRET", "super-secret-key")
-ALGORITHM = "HS256"
-ACCESS_TOKEN_EXPIRE_MINUTES = 120
-
 router = APIRouter(prefix="/admin", tags=["Admin Panel"])
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="admin/login")
 
-class Token(BaseModel):
-    access_token: str
-    token_type: str
 
-def create_access_token(data: dict, expires_delta: Optional[timedelta] = None):
-    to_encode = data.copy()
-    expire = datetime.utcnow() + (expires_delta if expires_delta else timedelta(minutes=15))
-    to_encode.update({"exp": expire})
-    return jwt.encode(to_encode, JWT_SECRET, algorithm=ALGORITHM)
+async def get_current_admin(user: AuthUser = Depends(require_role(Role.ADMIN))) -> str:
+    return user.username
 
-async def get_current_admin(token: str = Depends(oauth2_scheme)):
-    credentials_exception = HTTPException(
-        status_code=status.HTTP_401_UNAUTHORIZED,
-        detail="Token inválido ou expirado",
-        headers={"WWW-Authenticate": "Bearer"},
-    )
-    try:
-        payload = jwt.decode(token, JWT_SECRET, algorithms=[ALGORITHM])
-        username: str = payload.get("sub")
-        if username is None or username != ADMIN_USERNAME:
-            raise credentials_exception
-    except jwt.PyJWTError:
-        raise credentials_exception
-    return username
 
-@router.post("/login", response_model=Token)
-async def login_for_access_token(request: Request):
+@router.post("/login")
+async def login_for_access_token(request: Request, response: Response):
     content_type = request.headers.get("content-type", "")
     if "application/json" in content_type:
         body = await request.json()
-        username = body.get("username")
-        password = body.get("password")
+        username = str(body.get("username") or "").strip()
+        password = str(body.get("password") or "")
     else:
         form = await request.form()
-        username = form.get("username")
-        password = form.get("password")
+        username = str(form.get("username") or "").strip()
+        password = str(form.get("password") or "")
 
-    if username != ADMIN_USERNAME or password != ADMIN_PASSWORD:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Usuário ou senha incorretos",
-            headers={"WWW-Authenticate": "Bearer"},
+    settings = getattr(request.app.state, "settings", None) or get_settings()
+    user = authenticate(username, password, settings=settings)
+    if user is None:
+        raise ApiHttpError(
+            status_code=401,
+            code=AUTH_INVALID_CREDENTIALS_CODE,
+            message="Usuário ou senha incorretos.",
         )
-    access_token = create_access_token(
-        data={"sub": username}, expires_delta=timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
-    )
-    return {"access_token": access_token, "token_type": "bearer"}
+
+    access_token = create_access_token(user, settings=settings)
+    set_auth_cookie(response, access_token, settings=settings)
+    return ok({"username": user.username, "role": user.role.value})
 
 @router.get("/metrics")
 async def get_all_metrics(admin: str = Depends(get_current_admin)):
@@ -124,18 +114,27 @@ async def get_all_metrics(admin: str = Depends(get_current_admin)):
 @router.get("/matrix/{filename}")
 async def get_matrix_image(filename: str, admin: str = Depends(get_current_admin)):
     """
-    Retorna o arquivo de imagem da matriz de confusão.
+    Retorna o arquivo de imagem da matriz de confusão com validação anti path-traversal.
     """
-    base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(__file__))))
-    matrix_dir = os.path.join(base_dir, "weights", "matrix")
-    file_path = os.path.join(matrix_dir, filename)
-    
-    if not os.path.exists(file_path):
+    if not _SAFE_MATRIX_FILENAME.fullmatch(filename):
+        raise HTTPException(status_code=400, detail="Nome de arquivo inválido")
+
+    base_dir = Path(__file__).resolve().parents[3]
+    matrix_dir = (base_dir / "weights" / "matrix").resolve()
+    file_path = (matrix_dir / filename).resolve()
+
+    if not file_path.is_relative_to(matrix_dir) or not file_path.is_file():
         raise HTTPException(status_code=404, detail="Matriz não encontrada")
-        
-    return FileResponse(file_path, media_type="image/png")
+
+    return FileResponse(str(file_path), media_type="image/png")
 
 class ActiveModelUpdate(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+        str_strip_whitespace=True,
+        hide_input_in_errors=True,
+    )
+
     disease: str
     model_name: str
 
@@ -162,11 +161,18 @@ async def get_active_models():
     except Exception:
         return {"pcos": "random_forest", "cancer": "random_forest", "vision_cancer": "resnet50", "llm": "gemini"}
 
-@router.post("/active-models")
+@router.post("/active-models", dependencies=[Depends(require_csrf_header)])
 async def set_active_model(update: ActiveModelUpdate, admin: str = Depends(get_current_admin)):
     """
     Atualiza o modelo ativo para uma doença no JSON local.
+    Rejeita explicitamente `assistant_llm` (422) para não contornar os gates da F9.
     """
+    if update.disease.strip().lower() == "assistant_llm":
+        raise CandidateIneligibleError(
+            "A troca do modelo do assistente deve ser feita exclusivamente via "
+            "PUT /api/admin/assistant-models/active."
+        )
+
     base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(__file__))))
     active_models_path = os.path.join(base_dir, "weights", "active_models.json")
     
@@ -192,8 +198,8 @@ async def set_active_model(update: ActiveModelUpdate, admin: str = Depends(get_c
             with open(active_models_path, "w", encoding="utf-8") as f:
                 json.dump(active_models, f, indent=2)
             return {"status": "success", "active_models": active_models}
-        except Exception as e:
-            raise HTTPException(status_code=500, detail=f"Erro ao salvar: {str(e)}")
+        except Exception:
+            raise HTTPException(status_code=500, detail="Erro interno ao salvar configuração de modelos")
     else:
         raise HTTPException(status_code=400, detail="Doença inválida")
 
@@ -208,8 +214,8 @@ async def get_genetic_experiments(admin: str = Depends(get_current_admin)):
         try:
             with open(exp_file, "r", encoding="utf-8") as f:
                 return json.load(f)
-        except Exception as e:
-            raise HTTPException(status_code=500, detail=f"Erro ao ler experimentos: {str(e)}")
+        except Exception:
+            raise HTTPException(status_code=500, detail="Erro interno ao carregar experimentos genéticos")
             
     # Fallback caso os experimentos ainda não tenham sido gerados em disco
     return {
