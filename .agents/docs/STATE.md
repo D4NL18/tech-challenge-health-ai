@@ -166,10 +166,17 @@ Triagem: T1 parcial, só Etapa 2, sem código. Acionados: `architect` (ADRs, BR-
 - **Pulados:** `product_owner`/`analyst` (US-19 já fatiada), `privacy_officer` (corpus público/sintético; consulta passa por `pii_masker`), `designer`/`ux_reviewer`, `devops`.
 - **Rodadas:** R1 ✅ (`ai_specialist`: `ADR-013`, `vectorization.yaml`, `rag_gold.jsonl` 80 perguntas, `schemas/retrieval.py`, `ProtocolRetrieverPort`; `dba`: `db/knowledge_base.md`, `0002_protocol_chunks`) · R2 ✅ (`tester#1`, `tester#2`) · R3+R4 ✅ (`developer#1`, `developer#2`) · R5 ✅ (`reviewer`: APROVADO COM RESSALVAS; `security`: APROVADO COM RESSALVAS; hardening `sanitize_delimiters` aplicado em `query_rag.py`) · R6 ✅ (commits atômicos na `feature/fase3-f6-rag`; **550 passed**).
 
-### F7 — Execução (Assistente Médico com LangChain) · iniciada em 2026-12-10
-- **Branch:** `feature/fase3-f7-assistente` (a partir de `feature/fase3-f6-rag`).
+### F7 — Execução (Assistente Médico com LangChain) · ✅ Concluída em 2026-12-10
+- **Branch:** `feature/fase3-f7-assistente` (a partir de `feature/fase3-f6-rag`, `28f20cc`).
 - **Plano:** `.agents/docs/plans/F07-assistente-langchain.md` (Alinhamento final: fine-tuned padrão, `gemini-4-hydrogen` fallback/candidato; **testes `llm_live` pulados por ordem do usuário** pois dependem da F3).
 - **Triagem:** T2 (IA + LangChain + PII sintética; sem UI, sem schema novo).
 - **Acionados:** `ai_specialist`, `tester`×2, `developer`×2, `security`, `privacy_officer`, `reviewer`.
 - **Pulados:** `product_owner`/`analyst`, `architect`, `dba`, `designer`/`ux_reviewer`, `devops`.
-- **Rodadas:** R1 🔄 (`ai_specialist`) · R2 ⏳ · R3 ⏳ · R4 ⏳ · R5 ⏳ · R6 ⏳.
+- **Rodadas:** R1 ✅ (`ai_specialist`) · R2 ✅ (`tester#1`, `tester#2`) · R3+R4 ✅ (`developer#1`, `developer#2`, `ai_specialist`) · R5 ✅ (`privacy_officer`: APROVADO COM RESSALVAS; `reviewer`: APROVADO COM RESSALVAS; `security`: APROVADO COM RESSALVAS; hardening aplicado: fail-closed `PaidTierGuard` em `contingency.py`/`provider.py`, remoção de `temperature` + `validate_external_patient_context` em `GeminiPgvectorEngine`, `canary_token` padrão em `ClinicalQAChain` e guarda de `patient_data_used`/`PAC-NNN` no cache do `AssistantService`) · R6 ✅ (commits atômicos na `feature/fase3-f7-assistente`; **654 passed**).
+
+### F8 — Execução (Fluxos Automatizados com LangGraph e Aprovação Humana) · iniciada em 2026-12-10
+- **Branch:** `feature/fase3-f8-langgraph` (a partir de `feature/fase3-f7-assistente`).
+- **Plano:** `.agents/docs/plans/F08-fluxos-langgraph.md` · **Triagem:** T2 (LangGraph + HITL + Regras P-045; sem UI, sem schema novo).
+- **Acionados:** `architect`, `ai_specialist`, `tester`×2, `developer`×2, `reviewer`.
+- **Pulados:** `product_owner`/`analyst`, `dba`, `security`, `privacy_officer` (coberto pelo teste de estado/logs sem PII), `designer`/`ux_reviewer`, `devops`.
+- **Rodadas:** R1 🔄 (`architect` + `ai_specialist`) · Checkpoint (dispensado por execução direta) · R2 ⏳ · R3+R4 ⏳ · R5 ⏳ · R6 ⏳.
