@@ -11,7 +11,10 @@ Objetivo:
         reutilizado entre tentativas da HPO, com limpeza de memória CUDA.
       - `build_trainer`: configura `SFTTrainer` com precisão `fp32` travada (`fp16=False`,
         `bf16=False`, `allow_tf32=False`), packing e `EarlyStoppingCallback`.
-      - `train_once`: executa treino + avaliação + salvamento do adapter, retornando `RunResult`.
+      - `train_once`: executa treino + avaliação + salvamento do adapter, retornando `RunResult`
+        com `generate_fn` (geração greedy sobre o modelo treinado, para o estágio 2 da HPO; válida
+        só até o `detach_adapter`).
+      - `build_generate_fn`: closure de geração com o chat template de cada modelo do pool.
       - `resolve_resume_checkpoint`: seleciona numericamente o maior `checkpoint-<step>` para
         retomada automática de treinos longos.
       - `save_run_artifacts`: persiste `run_<id>.json` com `training_environment`, versões de
@@ -33,21 +36,30 @@ import json
 import re
 import subprocess
 import time
+from collections.abc import Callable
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Final, Mapping, Sequence
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from finetuning import data_module
 from finetuning.config import (
     LoRAConfig,
+    ModelPoolEntry,
     QLoRAConfig,
     TrainingEnvironmentRecord,
+    load_hpo_config,
     load_qlora_config,
 )
 
 SMOKE_MODEL_ID: Final[str] = "hf-internal-testing/tiny-random-LlamaForCausalLM"
 SMOKE_MAX_STEPS: Final[int] = 2
+# Limite de tokens gerados na avaliação do estágio 2. Os gabaritos mais longos de laudo/procedimento têm
+# ~1.050 caracteres (~350 tokens) e a linha `Aviso:` fica no FIM do documento; com 256 tokens ela seria
+# cortada e o formato reprovado por truncamento. 512 dá folga sem custo relevante (greedy para no EOS).
+GENERATION_MAX_NEW_TOKENS: Final[int] = 512
+DEFAULT_HPO_CONFIG_PATH: Final[Path] = Path(__file__).resolve().parent / "config" / "hpo_config.yaml"
 ATTN_TARGET_MODULES: Final[list[str]] = ["q_proj", "k_proj", "v_proj", "o_proj"]
 CHECKPOINT_DIR_PATTERN: Final[re.Pattern[str]] = re.compile(r"^checkpoint-(\d+)$")
 SECRET_LEAK_PATTERNS: Final[tuple[re.Pattern[str], ...]] = (
@@ -80,6 +92,12 @@ class RunResult(BaseModel):
     adapter_dir: str | None = None
     resumed_from_checkpoint: str | None = None
     metrics: dict[str, Any] = Field(default_factory=dict)
+    # Gancho de geração do modelo recém-treinado (estágio 2 da HPO). Não serializável (closure sobre
+    # o modelo vivo), por isso fora de `model_dump`/JSON e do `repr`. Só é válido enquanto o adapter
+    # estiver anexado: após `detach_adapter` (ou ao liberar o modelo) a função fica inválida.
+    generate_fn: Callable[[list[dict[str, str]]], str] | None = Field(
+        default=None, exclude=True, repr=False
+    )
 
 
 def _enforce_fp32_parity(cfg: QLoRAConfig) -> None:
@@ -313,7 +331,12 @@ def build_trainer(
     train_ds = _to_hf_dataset_if_list(train_raw)
     eval_ds = _to_hf_dataset_if_list(eval_raw) if eval_raw is not None else None
 
-    trainer_callbacks = list(callbacks or [])
+    # O transformers atual chama hooks como `on_init_end` em todo callback; objetos que não herdam
+    # de `TrainerCallback` (ex.: `OptunaPruningCallback`) expõem `as_hf_callback()` para adaptar.
+    trainer_callbacks = [
+        callback.as_hf_callback() if hasattr(callback, "as_hf_callback") else callback
+        for callback in (callbacks or [])
+    ]
     if not smoke and eval_ds is not None:
         trainer_callbacks.append(
             EarlyStoppingCallback(early_stopping_patience=cfg.training.early_stopping_patience)
@@ -427,6 +450,106 @@ def _resolve_gpu_batch_config(cfg: QLoRAConfig, *, smoke: bool = False) -> QLoRA
     return cfg
 
 
+def _resolve_model_entry(cfg: QLoRAConfig) -> ModelPoolEntry | None:
+    """
+    Localiza no pool de `hpo_config.yaml` a entrada do `cfg.base_model` (para o template de chat).
+
+    Retorna `None` quando o modelo não pertence ao pool; nesse caso vale o template do tokenizer.
+    """
+    pool = load_hpo_config(DEFAULT_HPO_CONFIG_PATH).pool
+    return next((entry for entry in pool.values() if entry.hf_id == cfg.base_model), None)
+
+
+def _prepare_dataset_for_model(dataset: Any, model_entry: ModelPoolEntry | None) -> Any:
+    """
+    Funde `system` no `user` dos splits em lista quando o modelo exige (Gemma/Tucano).
+
+    O `SFTTrainer` aplica o template do tokenizer sozinho; sem isso, templates que rejeitam `system`
+    quebram no treino. Idempotente (registros já preparados não têm mais `system`) e sem mutar a entrada.
+    """
+    if model_entry is None or not isinstance(dataset, Mapping):
+        return dataset
+    return {
+        split_name: (
+            data_module.prepare_records_for_model(split, model_entry)
+            if isinstance(split, list)
+            else split
+        )
+        for split_name, split in dataset.items()
+    }
+
+
+def _render_generation_prompt(
+    prompt_messages: list[dict[str, str]],
+    tokenizer: Any,
+    model_entry: ModelPoolEntry | None,
+) -> str:
+    """
+    Renderiza o prompt de geração com o template do modelo (`add_generation_prompt=True`).
+
+    Usa `apply_model_chat_template` (Qwen3 com `enable_thinking=False`; Gemma/Tucano com `system`
+    mesclado no `user`). Sem entrada no pool e sem template no tokenizer (modelo do smoke), cai num
+    formato textual simples.
+    """
+    if model_entry is not None:
+        return str(
+            data_module.apply_model_chat_template(
+                prompt_messages, model_entry, tokenizer, tokenize=False, add_generation_prompt=True
+            )
+        )
+    if getattr(tokenizer, "chat_template", None):
+        return str(
+            tokenizer.apply_chat_template(prompt_messages, tokenize=False, add_generation_prompt=True)
+        )
+    plain_lines = [f"{message['role']}: {message['content']}" for message in prompt_messages]
+    return "\n".join([*plain_lines, "assistant:"])
+
+
+def build_generate_fn(
+    model: Any,
+    tokenizer: Any,
+    model_entry: ModelPoolEntry | None,
+    *,
+    max_new_tokens: int = GENERATION_MAX_NEW_TOKENS,
+) -> Callable[[list[dict[str, str]]], str]:
+    """
+    Cria o closure de geração greedy (`do_sample=False`) sobre o modelo treinado, com o adapter ativo.
+
+    O closure é preguiçoso: nada é carregado nem calculado até a primeira chamada. Ele fica inválido
+    depois de `detach_adapter` (ou de liberar o modelo), então deve ser usado logo após o treino.
+    Mantém fp32/TF32 desligado (nenhum autocast) e restaura o modo de treino do modelo ao terminar.
+    """
+
+    def generate_fn(prompt_messages: list[dict[str, str]]) -> str:
+        import torch  # Importação tardia
+
+        prompt_text = _render_generation_prompt(prompt_messages, tokenizer, model_entry)
+        # O template já inclui BOS/tokens especiais; `add_special_tokens=False` evita duplicá-los.
+        encoded = tokenizer(prompt_text, return_tensors="pt", add_special_tokens=False)
+        device = getattr(model, "device", None)
+        if device is not None:
+            encoded = encoded.to(device)
+        prompt_length = int(encoded["input_ids"].shape[-1])
+
+        was_training = bool(getattr(model, "training", False))
+        model.eval()
+        try:
+            with torch.inference_mode():
+                output_ids = model.generate(
+                    **encoded,
+                    do_sample=False,
+                    max_new_tokens=max_new_tokens,
+                    use_cache=True,
+                    pad_token_id=tokenizer.pad_token_id,
+                )
+        finally:
+            if was_training:
+                model.train()
+        return str(tokenizer.decode(output_ids[0][prompt_length:], skip_special_tokens=True)).strip()
+
+    return generate_fn
+
+
 def train_once(
     cfg: QLoRAConfig,
     dataset: Any,
@@ -451,6 +574,9 @@ def train_once(
     resolved_run_id = run_id or datetime.now(timezone.utc).strftime("run_%Y%m%dT%H%M%SZ")
     resolved_output = Path(output_dir) if output_dir is not None else Path(cfg.paths.adapters_dir) / resolved_run_id
     resolved_output.mkdir(parents=True, exist_ok=True)
+
+    model_entry = None if smoke else _resolve_model_entry(cfg)
+    dataset = _prepare_dataset_for_model(dataset, model_entry)
 
     if model is None or tokenizer is None:
         model, tokenizer = build_model_and_tokenizer(cfg, smoke=smoke)
@@ -497,6 +623,12 @@ def train_once(
     if train_loss_raw is not None:
         combined_metrics["train_loss"] = float(train_loss_raw)
 
+    # Gera sobre o modelo do trainer (já com o melhor checkpoint carregado, se houver) e adapter ativo.
+    trained_model = getattr(trainer, "model", None)
+    generate_fn = build_generate_fn(
+        model if trained_model is None else trained_model, tokenizer, model_entry
+    )
+
     return RunResult(
         run_id=resolved_run_id,
         eval_loss=eval_loss,
@@ -506,6 +638,7 @@ def train_once(
         adapter_dir=str(adapter_path) if adapter_path.exists() else None,
         resumed_from_checkpoint=resume_ckpt,
         metrics=combined_metrics,
+        generate_fn=generate_fn,
     )
 
 

@@ -431,3 +431,177 @@ def test_train_once_smoke_mode_with_mocks(tmp_path: Path, monkeypatch: pytest.Mo
     assert fake_trainer.trained is True
     assert result.eval_loss == pytest.approx(1.2)
     assert result.global_step == 2
+
+
+# ==================================================================================================
+# 4. Hotfix T4 — `meta.task_type` no data_module e geração do modelo treinado (`generate_fn`)
+# ==================================================================================================
+
+
+def _make_meta_records(per_task: int = 4) -> list[dict[str, Any]]:
+    """Registros no formato REAL do corpus F2: `task_type`/`language` dentro de `meta`, não no topo."""
+    return [
+        {
+            "messages": [
+                {"role": "system", "content": "Você é um assistente clínico."},
+                {"role": "user", "content": f"Pergunta {task} {index}"},
+                {"role": "assistant", "content": f"Resposta {task} {index}"},
+            ],
+            "meta": {"id": f"{task}-{index}", "task_type": task, "language": "pt-BR", "source": "fake"},
+        }
+        for task in ("laudo", "qa_biomedical")
+        for index in range(per_task)
+    ]
+
+
+def test_make_proxy_split_reads_task_type_from_meta() -> None:
+    """Regressão: com `meta.task_type` o proxy estratifica por tipo (antes tudo caía em `unknown`)."""
+    from finetuning import data_module
+
+    proxy = data_module.make_proxy_split(_make_meta_records(per_task=4), fraction=0.5, seed=1)
+
+    counts: dict[str, int] = {}
+    for record in proxy:
+        task_type = record["meta"]["task_type"]
+        counts[task_type] = counts.get(task_type, 0) + 1
+    assert counts == {"laudo": 2, "qa_biomedical": 2}
+
+
+def test_compute_data_profile_reads_task_type_and_language_from_meta() -> None:
+    """O perfil de dados usa `meta.task_type`/`meta.language`; sem `meta` mantém o fallback do topo."""
+    from finetuning import data_module
+
+    profile = data_module.compute_data_profile(_make_meta_records(per_task=3))
+
+    assert profile["task_type_distribution"] == {"laudo": 3, "qa_biomedical": 3}
+    assert profile["language_distribution"] == {"pt-BR": 6}
+    assert data_module.compute_data_profile([{"messages": []}])["task_type_distribution"] == {"unknown": 1}
+
+
+def test_train_once_smoke_returns_generate_fn_outside_serialization(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """`train_once` devolve `generate_fn` (preguiçoso) que não entra em `model_dump`/JSON."""
+    from finetuning import train_qlora
+
+    class _FakeTrainer:
+        state = SimpleNamespace(global_step=2, log_history=[])
+
+        def train(self, resume_from_checkpoint: Any = None) -> SimpleNamespace:
+            return SimpleNamespace(global_step=2, training_loss=1.4)
+
+        def evaluate(self) -> dict[str, float]:
+            return {"eval_loss": 1.2}
+
+        def save_model(self, output_dir: str | Path) -> None:
+            Path(output_dir).mkdir(parents=True, exist_ok=True)
+
+    monkeypatch.setattr(
+        train_qlora, "build_model_and_tokenizer", lambda _cfg, smoke=False: (SimpleNamespace(), _FakeTokenizer("tpl"))
+    )
+    monkeypatch.setattr(train_qlora, "build_trainer", lambda *_args, **_kwargs: _FakeTrainer())
+
+    cfg = load_qlora_config(QLORA_YAML)
+    result = train_qlora.train_once(cfg, {"train": [], "val": []}, output_dir=tmp_path, smoke=True)
+
+    assert callable(result.generate_fn)
+    assert "generate_fn" not in result.model_dump()
+    assert "generate_fn" not in result.model_dump_json()
+
+
+def test_prepare_dataset_for_model_merges_system_without_mutating_input() -> None:
+    """Gemma/Tucano: o `system` é fundido no `user` de todos os splits em lista; a entrada fica intacta."""
+    from finetuning import train_qlora
+
+    hpo_cfg = load_hpo_config(HPO_YAML)
+    records = _make_meta_records(per_task=1)
+    dataset = {"train": records, "val": records}
+
+    prepared = train_qlora._prepare_dataset_for_model(dataset, hpo_cfg.pool["gemma3-1b"])
+
+    assert all(m["role"] != "system" for r in prepared["train"] for m in r["messages"])
+    assert prepared["val"][0]["messages"][0]["content"].startswith("Você é um assistente clínico.")
+    assert records[0]["messages"][0]["role"] == "system"
+    assert train_qlora._prepare_dataset_for_model(dataset, hpo_cfg.pool["qwen25-1_5b"]) == dataset
+    assert train_qlora._prepare_dataset_for_model(dataset, None) is dataset
+
+
+def test_resolve_model_entry_matches_pool_by_hf_id() -> None:
+    """O `base_model` do cfg é mapeado para a entrada do pool; modelo fora do pool vira `None`."""
+    from finetuning import train_qlora
+
+    cfg = load_qlora_config(QLORA_YAML)
+    qwen3_cfg = QLoRAConfig.model_validate({**cfg.model_dump(), "base_model": "Qwen/Qwen3-1.7B"})
+    unknown_cfg = QLoRAConfig.model_validate({**cfg.model_dump(), "base_model": "org/modelo-fora-do-pool"})
+
+    entry = train_qlora._resolve_model_entry(qwen3_cfg)
+    assert entry is not None and entry.enable_thinking is False
+    assert train_qlora._resolve_model_entry(unknown_cfg) is None
+
+
+def test_build_generate_fn_is_greedy_uses_chat_template_and_restores_train_mode() -> None:
+    """Closure de geração: greedy, template do modelo com `add_generation_prompt`, decodifica só os novos tokens."""
+    torch = pytest.importorskip("torch")
+    from finetuning import train_qlora
+
+    hpo_cfg = load_hpo_config(HPO_YAML)
+    qwen3 = hpo_cfg.pool["qwen3-1_7b"]
+
+    class _Encoded(dict):
+        def to(self, device: Any) -> "_Encoded":
+            self["moved_to"] = device
+            return self
+
+    class _Tokenizer(_FakeTokenizer):
+        pad_token_id = 0
+
+        def __call__(self, text: str, **kwargs: Any) -> _Encoded:
+            self.encoded_text, self.encode_kwargs = text, kwargs
+            return _Encoded(input_ids=torch.tensor([[5, 6, 7]]))
+
+        def decode(self, ids: Any, skip_special_tokens: bool = False) -> str:
+            self.decoded_ids = ids.tolist()
+            return "  yes. resposta  "
+
+    class _Model:
+        device = "cpu"
+        training = True
+
+        def eval(self) -> None:
+            self.training = False
+
+        def train(self) -> None:
+            self.training = True
+
+        def generate(self, **kwargs: Any) -> Any:
+            self.generate_kwargs = kwargs
+            return torch.tensor([[5, 6, 7, 11, 12]])
+
+    tokenizer, model = _Tokenizer("qwen3-template"), _Model()
+    generate_fn = train_qlora.build_generate_fn(model, tokenizer, qwen3)
+
+    answer = generate_fn([{"role": "system", "content": "S"}, {"role": "user", "content": "U"}])
+
+    assert answer == "yes. resposta"
+    assert tokenizer.last_kwargs["add_generation_prompt"] is True
+    assert tokenizer.last_kwargs["enable_thinking"] is False
+    assert tokenizer.encode_kwargs["add_special_tokens"] is False
+    assert model.generate_kwargs["do_sample"] is False
+    assert 0 < model.generate_kwargs["max_new_tokens"] <= 1024
+    assert tokenizer.decoded_ids == [11, 12]
+    assert model.training is True
+
+
+def test_render_generation_prompt_merges_system_for_gemma_and_has_plain_fallback() -> None:
+    """Gemma mescla `system` no `user`; sem entrada no pool e sem template o prompt cai em texto simples."""
+    from finetuning import train_qlora
+
+    gemma = load_hpo_config(HPO_YAML).pool["gemma3-1b"]
+    messages = [{"role": "system", "content": "SIS"}, {"role": "user", "content": "PERGUNTA"}]
+
+    tokenizer = _FakeTokenizer("gemma-template")
+    train_qlora._render_generation_prompt(messages, tokenizer, gemma)
+    assert [m["role"] for m in tokenizer.last_messages or []] == ["user"]
+    assert "SIS" in (tokenizer.last_messages or [{}])[0]["content"]
+
+    plain = train_qlora._render_generation_prompt(messages, SimpleNamespace(chat_template=None), None)
+    assert plain.endswith("assistant:")
+    assert "PERGUNTA" in plain
