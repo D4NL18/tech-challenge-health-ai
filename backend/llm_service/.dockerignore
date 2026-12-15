@@ -1,0 +1,5 @@
+# Lista de permissão: o contexto de build do healthai-llm só pode conter o que a imagem usa.
+# Nada de render_config.py, __init__.py, testes, registro, GGUF, finetuning/ ou datasets.
+*
+!entrypoint.sh
+!models.ini

@@ -47,3 +47,6 @@ backend/data/finetuning/processed/*.jsonl
 
 # Bundle temporario para upload no Google Drive do Colab (F3)
 backend/data/finetuning/colab_drive_bundle/
+
+# healthai-llm (F3 3.10): preset do router e gerado pelo CI a partir do registro (nao e versionado)
+backend/llm_service/models.ini

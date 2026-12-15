@@ -1,3 +1,7 @@
 # Scorecard pre-registrado: o sha256 e calculado sobre bytes com fim de linha LF (ADR-009).
 backend/evaluation/scorecard/model_scorecard.yaml text eol=lf
 backend/evaluation/scorecard/model_scorecard.sha256 text eol=lf
+
+# healthai-llm (F3 3.10): scripts executados dentro do container Linux precisam de LF (senão "/bin/sh^M").
+backend/llm_service/entrypoint.sh text eol=lf
+backend/llm_service/Dockerfile text eol=lf

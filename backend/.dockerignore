@@ -23,3 +23,16 @@ datasets.zip
 **/adapters/
 **/__pycache__/
 .env.*
+
+# Fase 3 (F3, passo 3.10): o serviço healthai-llm tem imagem própria (llm_service/Dockerfile); e os
+# artefatos pesados de treino/HPO de weights/llm nunca entram na imagem do backend. O registro
+# (weights/llm/registry/*.json, pequeno) continua incluído: o backend lista os candidatos por ele.
+# `weights/` inteiro NÃO é excluído: os modelos clássicos das Fases 1 e 2 são servidos de lá.
+llm_service/
+weights/llm/hpo/
+weights/llm/hpo_smoke/
+weights/llm/triage/
+weights/llm/logs/
+weights/llm/run_*.json
+**/*.gguf
+**/*.safetensors
