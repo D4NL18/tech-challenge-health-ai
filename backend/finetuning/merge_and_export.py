@@ -304,17 +304,31 @@ def merge_adapter(
     return out_path
 
 
+def _find_quantize_binary(llama_root: Path) -> Path:
+    """Localiza o `llama-quantize` (com ou sem `.exe`) na raiz do llama.cpp ou em `build/bin`."""
+    candidates = [
+        llama_root / "build" / "bin" / "llama-quantize",
+        llama_root / "build" / "bin" / "llama-quantize.exe",
+        llama_root / "llama-quantize",
+        llama_root / "llama-quantize.exe",
+    ]
+    return next((path for path in candidates if path.exists()), candidates[2])
+
+
 def convert_to_gguf(
     merged_dir: str | Path,
     output_path: str | Path,
     *,
     quant: str = DEFAULT_GGUF_QUANT,
     llama_cpp_dir: str | Path | None = None,
+    quantize_bin: str | Path | None = None,
 ) -> Path:
     """
     Converte um diretório Hugging Face mesclado em fp16 para GGUF quantizado via `llama.cpp`.
 
-    Usa a mesma versão do `llama.cpp` do servidor (`LLAMA_CPP_DIR` ou `llama_cpp_dir`).
+    Usa a mesma versão do `llama.cpp` do servidor (`LLAMA_CPP_DIR` ou `llama_cpp_dir`, que contém o
+    `convert_hf_to_gguf.py`). O release binário do llama.cpp não traz o conversor: nesse caso o
+    `llama-quantize` pode ficar em outro diretório, informado em `quantize_bin`.
     """
     merged_path = Path(merged_dir)
     if not merged_path.is_dir():
@@ -325,9 +339,7 @@ def convert_to_gguf(
         raise ValueError("Informe `llama_cpp_dir` ou defina a variável de ambiente LLAMA_CPP_DIR")
 
     converter_script = llama_root / "convert_hf_to_gguf.py"
-    quantize_bin = llama_root / "build" / "bin" / "llama-quantize"
-    if not quantize_bin.exists():
-        quantize_bin = llama_root / "llama-quantize"
+    quantize_executable = Path(quantize_bin) if quantize_bin else _find_quantize_binary(llama_root)
 
     out_file = Path(output_path)
     out_file.parent.mkdir(parents=True, exist_ok=True)
@@ -347,7 +359,7 @@ def convert_to_gguf(
             check=True,
         )
         subprocess.run(
-            [str(quantize_bin), str(f16_intermediate), str(out_file), quant],
+            [str(quantize_executable), str(f16_intermediate), str(out_file), quant],
             check=True,
         )
     finally:

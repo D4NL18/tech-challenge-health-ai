@@ -87,7 +87,7 @@ def build_finetuned_candidate(
     display_name: str,
     base_model: str,
     version: str,
-    hf_revision: str,
+    hf_revision: str | None,
     gguf_sha256: str,
     dataset_sha256: str,
     llama_cpp_version: str,
