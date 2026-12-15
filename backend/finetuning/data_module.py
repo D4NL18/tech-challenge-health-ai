@@ -43,6 +43,17 @@ TEST_SPLIT_FILENAME: Final[str] = "test.jsonl"
 CACHE_JSONL_FILENAME: Final[str] = "records.jsonl"
 
 
+def _record_field(record: dict[str, Any], field_name: str, default: str) -> str:
+    """
+    Lê `task_type`/`language` do registro: `meta.<campo>` (formato real do corpus da F2) com
+    fallback para o topo (registros planos). Sem nenhum dos dois devolve `default`.
+    """
+    meta = record.get("meta")
+    if isinstance(meta, dict) and meta.get(field_name):
+        return str(meta[field_name])
+    return str(record.get(field_name) or default)
+
+
 def _read_jsonl_records(file_path: Path) -> list[dict[str, Any]]:
     """Lê um arquivo JSONL UTF-8 ignorando linhas em branco."""
     if not file_path.exists():
@@ -100,7 +111,7 @@ def make_proxy_split(
 
     grouped: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for item in records:
-        task_key = str(item.get("task_type") or DEFAULT_TASK_TYPE)
+        task_key = _record_field(item, "task_type", DEFAULT_TASK_TYPE)
         grouped[task_key].append(item)
 
     rng = random.Random(seed)
@@ -309,8 +320,8 @@ def compute_data_profile(
 
     for record in records:
         lengths.append(_estimate_token_length(_extract_record_text(record), tokenizer=tokenizer))
-        task_counter[str(record.get("task_type") or DEFAULT_TASK_TYPE)] += 1
-        language_counter[str(record.get("language") or DEFAULT_LANGUAGE)] += 1
+        task_counter[_record_field(record, "task_type", DEFAULT_TASK_TYPE)] += 1
+        language_counter[_record_field(record, "language", DEFAULT_LANGUAGE)] += 1
 
     sorted_lengths = sorted(lengths)
     return {
@@ -422,7 +433,7 @@ def tokenize_with_chat_template(
         tokenized_records.append(
             {
                 "id": record.get("id"),
-                "task_type": record.get("task_type", DEFAULT_TASK_TYPE),
+                "task_type": _record_field(record, "task_type", DEFAULT_TASK_TYPE),
                 "text": rendered_text,
                 "input_ids": input_ids,
                 "attention_mask": [1] * len(input_ids),
