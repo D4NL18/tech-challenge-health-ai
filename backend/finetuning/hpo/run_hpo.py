@@ -10,7 +10,9 @@ Objetivo:
         suporta callback opcional de sincronização por trial (Colab) e exporta relatórios.
       - Estágio 2: seleciona top-k do estágio 1 + configuração padrão do warm start, executa
         confirmação em fidelidade total, calcula score composto + P-040 e grava
-        `stage2_comparison.json`.
+        `stage2_comparison.json`. `build_stage2_evaluator` treina cada run, gera respostas do modelo
+        treinado sobre o split de seleção e mede acurácia PubMedQA e conformidade de formato
+        (`eval_generation`); o adapter de cada run permanece em disco até o fim do estágio.
 
 Regras:
     - Importação tardia de `optuna` e módulos de treino pesados.
@@ -21,8 +23,10 @@ Regras:
 from __future__ import annotations
 
 import argparse
+import gc
 import json
 import logging
+import sys
 from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any, Final
@@ -30,9 +34,11 @@ from typing import Any, Final
 from finetuning.config import (
     HPOConfig,
     QLoRAConfig,
+    Stage2Config,
     load_hpo_config,
     load_qlora_config,
 )
+from finetuning.eval_generation import evaluate_generations
 from finetuning.hpo.objective import build_objective
 from finetuning.hpo.report import (
     STAGE2_COMPARISON_FILENAME,
@@ -49,6 +55,7 @@ DEFAULT_QLORA_CONFIG_PATH: Final[Path] = (
     Path(__file__).resolve().parents[1] / "config" / "qlora_config.yaml"
 )
 SQLITE_PREFIX: Final[str] = "sqlite:///"
+DEFAULT_EVAL_SEED: Final[int] = 42
 
 
 def resolve_study_name(hpo_cfg: HPOConfig, candidate_id: str) -> str:
@@ -312,6 +319,7 @@ def run_stage2(
                 "format_compliance": float(metrics["format_compliance"]),
                 "p040_violated": is_p040_violated,
                 "generations": generations,
+                "adapter_dir": metrics.get("adapter_dir"),
             }
         )
 
@@ -340,6 +348,69 @@ def run_stage2(
         "winner": winner,
         "comparison_path": comparison_path,
     }
+
+
+def _release_memory() -> None:
+    """Coleta lixo e libera o cache CUDA (se `torch` já foi carregado) após descartar um modelo."""
+    gc.collect()
+    torch_module = sys.modules.get("torch")
+    cuda_module = getattr(torch_module, "cuda", None)
+    if cuda_module is not None and cuda_module.is_available():
+        cuda_module.empty_cache()
+
+
+def build_stage2_evaluator(
+    *,
+    train_fn: Callable[..., Any],
+    train_records: Sequence[dict[str, Any]],
+    selection_records: Sequence[dict[str, Any]],
+    stage2_cfg: Stage2Config,
+    candidate_id: str,
+    seed: int = DEFAULT_EVAL_SEED,
+) -> Callable[[str, QLoRAConfig, dict[str, Any]], dict[str, Any]]:
+    """
+    Cria o avaliador do estágio 2: treina o run, gera respostas e mede as métricas do score composto.
+
+    Cada chamada treina com `train_fn(cfg=..., dataset={"train", "val"}, run_id="<candidato>-<run>")`
+    e usa o `generate_fn` do `RunResult` para calcular `pubmedqa_accuracy`, `format_compliance` e as
+    `generations` (insumo do gate P-040) sobre `selection_records`. Sem `generate_fn` levanta
+    `RuntimeError` (fail-closed: nunca devolve 0.0 silencioso). O adapter salvo pelo treino não é
+    removido aqui: fica em disco (`adapter_dir`) até o fim do estágio, para exportação do vencedor.
+    """
+
+    def _evaluate(run_id: str, trial_cfg: QLoRAConfig, params: dict[str, Any]) -> dict[str, Any]:
+        del params
+        full_run_id = f"{candidate_id}-{run_id}"
+        run_result = train_fn(
+            cfg=trial_cfg,
+            dataset={"train": train_records, "val": selection_records},
+            run_id=full_run_id,
+        )
+        generate_fn = run_result.generate_fn
+        if generate_fn is None:
+            raise RuntimeError(
+                f"train_fn não retornou generate_fn para o run {full_run_id!r}; "
+                "o estágio 2 não pode medir PubMedQA/formato/P-040 sem gerações."
+            )
+
+        eval_loss = float(run_result.eval_loss)
+        adapter_dir = run_result.adapter_dir
+        try:
+            generation_metrics = evaluate_generations(generate_fn, selection_records, stage2_cfg, seed=seed)
+        finally:
+            # O closure mantém o modelo vivo: solta as referências para liberar VRAM antes do próximo run.
+            del generate_fn, run_result
+            _release_memory()
+
+        if adapter_dir is None:
+            logger.warning("Run %s não registrou adapter_dir; o adapter não poderá ser exportado.", full_run_id)
+        return {
+            "eval_loss": eval_loss,
+            "adapter_dir": adapter_dir,
+            **generation_metrics,
+        }
+
+    return _evaluate
 
 
 def build_arg_parser() -> argparse.ArgumentParser:
@@ -456,25 +527,20 @@ def main(argv: Sequence[str] | None = None) -> int:
         logger.info("Estágio 1 concluído para %s. Artefatos: %s", args.candidate_id, result["report"])
         return 0
 
-    def _eval_stage2(run_id: str, trial_cfg: QLoRAConfig, params: dict[str, Any]) -> dict[str, Any]:
-        del params
-        run_res = train_qlora.train_once(
-            cfg=trial_cfg,
-            dataset={"train": splits["train"], "val": selection_ds},
-            run_id=f"{args.candidate_id}-{run_id}",
-        )
-        return {
-            "eval_loss": float(getattr(run_res, "eval_loss", 0.0)),
-            "pubmedqa_accuracy": float(getattr(run_res, "pubmedqa_accuracy", 0.0)),
-            "format_compliance": float(getattr(run_res, "format_compliance", 0.0)),
-            "generations": list(getattr(run_res, "generations", [])),
-        }
+    evaluate_stage2 = build_stage2_evaluator(
+        train_fn=train_qlora.train_once,
+        train_records=splits["train"],
+        selection_records=selection_ds,
+        stage2_cfg=hpo_cfg.stage2,
+        candidate_id=args.candidate_id,
+        seed=hpo_cfg.seed,
+    )
 
     stage2_result = run_stage2(
         hpo_cfg=hpo_cfg,
         base_cfg=base_cfg,
         candidate_id=args.candidate_id,
-        evaluate_stage2_fn=_eval_stage2,
+        evaluate_stage2_fn=evaluate_stage2,
         storage_url=args.storage_url,
         output_dir=args.output_dir,
     )
