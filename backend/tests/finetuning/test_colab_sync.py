@@ -172,3 +172,136 @@ def test_build_training_environment_record_requires_colab_ai_features_disabled()
     )
     assert local_record.kind == "local"
     assert local_record.compute_dtype == "float32"
+
+
+# ==================================================================================================
+# Sincronização dos adapters do estágio 2 (hotfix T4)
+# ==================================================================================================
+
+
+def _make_run_with_adapter(adapters_dir: Path, run_id: str, *, with_weights: bool = True) -> Path:
+    """Cria `<adapters_dir>/<run_id>/` no layout de `train_once` com adapter e lixo que NÃO pode sair."""
+    run_dir = adapters_dir / run_id
+    adapter_dir = run_dir / "adapter"
+    adapter_dir.mkdir(parents=True)
+    (adapter_dir / "adapter_config.json").write_text('{"r": 16}\n', encoding="utf-8")
+    if with_weights:
+        (adapter_dir / "adapter_model.safetensors").write_bytes(b"WEIGHTS-" + run_id.encode())
+    (adapter_dir / "tokenizer_config.json").write_text("{}\n", encoding="utf-8")
+    (adapter_dir / "training_args.bin").write_bytes(b"NOT-ALLOWED")
+    (adapter_dir / "optimizer.pt").write_bytes(b"NOT-ALLOWED")
+    checkpoint_dir = run_dir / "checkpoint-30"
+    checkpoint_dir.mkdir()
+    (checkpoint_dir / "adapter_model.safetensors").write_bytes(b"CHECKPOINT-NOT-ALLOWED")
+    (checkpoint_dir / "optimizer.pt").write_bytes(b"NOT-ALLOWED")
+    (run_dir / "train.jsonl").write_text("{}\n", encoding="utf-8")
+    (run_dir / "test.jsonl").write_text("{}\n", encoding="utf-8")
+    return run_dir
+
+
+def test_sync_adapter_artifacts_copies_only_adapter_files(tmp_path: Path) -> None:
+    """Só `adapter_config.json`, pesos e tokenizers pequenos vão para `<backup>/adapters/<run>/`."""
+    from finetuning import colab_sync
+
+    adapters_dir = tmp_path / "adapters"
+    backup_dir = tmp_path / "drive"
+    _make_run_with_adapter(adapters_dir, "cand-run-a")
+    _make_run_with_adapter(adapters_dir, "cand-run-b")
+
+    synced = colab_sync.sync_adapter_artifacts(adapters_dir, backup_dir)
+
+    copied = sorted(path.relative_to(backup_dir).as_posix() for path in backup_dir.rglob("*") if path.is_file())
+    assert copied == [
+        f"adapters/{run}/{name}"
+        for run in ("cand-run-a", "cand-run-b")
+        for name in ("adapter_config.json", "adapter_model.safetensors", "tokenizer_config.json")
+    ]
+    assert len(synced) == 6
+    assert (backup_dir / "adapters" / "cand-run-a" / "adapter_model.safetensors").read_bytes() == b"WEIGHTS-cand-run-a"
+    assert not list(backup_dir.rglob("*test.jsonl")) and not list(backup_dir.rglob("optimizer.pt"))
+    assert not list(backup_dir.rglob("checkpoint-*"))
+
+
+def test_sync_adapter_artifacts_is_idempotent_atomic_and_picks_up_updates(tmp_path: Path) -> None:
+    """Rodar de novo não duplica nem deixa `.tmp`; um adapter atualizado sobrescreve o backup."""
+    from finetuning import colab_sync
+
+    adapters_dir = tmp_path / "adapters"
+    backup_dir = tmp_path / "drive"
+    run_dir = _make_run_with_adapter(adapters_dir, "cand-run-a")
+
+    first = colab_sync.sync_adapter_artifacts(adapters_dir, backup_dir)
+    snapshot = {path: path.read_bytes() for path in first}
+    second = colab_sync.sync_adapter_artifacts(adapters_dir, backup_dir)
+
+    assert sorted(first) == sorted(second)
+    assert {path: path.read_bytes() for path in second} == snapshot
+    assert not list(backup_dir.rglob("*.tmp"))
+
+    (run_dir / "adapter" / "adapter_model.safetensors").write_bytes(b"WEIGHTS-V2")
+    colab_sync.sync_adapter_artifacts(adapters_dir, backup_dir)
+    assert (backup_dir / "adapters" / "cand-run-a" / "adapter_model.safetensors").read_bytes() == b"WEIGHTS-V2"
+
+
+def test_sync_adapter_artifacts_skips_incomplete_adapter_and_accepts_flat_layout(tmp_path: Path) -> None:
+    """Run sem pesos é ignorado; adapter direto em `<run>/` (sem subpasta `adapter/`) também é aceito."""
+    from finetuning import colab_sync
+
+    adapters_dir = tmp_path / "adapters"
+    backup_dir = tmp_path / "drive"
+    _make_run_with_adapter(adapters_dir, "incomplete", with_weights=False)
+    flat_run = adapters_dir / "flat-run"
+    flat_run.mkdir()
+    (flat_run / "adapter_config.json").write_text("{}\n", encoding="utf-8")
+    (flat_run / "adapter_model.safetensors").write_bytes(b"FLAT")
+
+    colab_sync.sync_adapter_artifacts(adapters_dir, backup_dir)
+
+    assert not (backup_dir / "adapters" / "incomplete").exists()
+    assert (backup_dir / "adapters" / "flat-run" / "adapter_model.safetensors").read_bytes() == b"FLAT"
+
+
+def test_sync_adapter_artifacts_requires_existing_source_dir(tmp_path: Path) -> None:
+    """Pasta de adapters ausente é erro explícito (o estágio 2 não gerou o que deveria exportar)."""
+    from finetuning import colab_sync
+
+    with pytest.raises(FileNotFoundError):
+        colab_sync.sync_adapter_artifacts(tmp_path / "ausente", tmp_path / "drive")
+
+
+def test_sync_artifacts_cli_copies_study_and_adapters_but_restore_ignores_adapters(tmp_path: Path) -> None:
+    """`sync-artifacts --adapters-dir` leva estudo + adapters ao Drive; `restore-study` só restaura o estudo."""
+    from finetuning import colab_sync
+
+    local_dir = tmp_path / "work" / "hpo" / "cand"
+    backup_dir = tmp_path / "drive" / "hpo" / "cand"
+    adapters_dir = tmp_path / "repo" / "artifacts" / "adapters"
+    local_dir.mkdir(parents=True)
+    (local_dir / "optuna.db").write_bytes(b"DB")
+    (local_dir / "stage2_comparison.json").write_text("{}\n", encoding="utf-8")
+    _make_run_with_adapter(adapters_dir, "cand-run-a")
+
+    colab_sync.main(
+        [
+            "sync-artifacts",
+            "--local-dir", str(local_dir),
+            "--backup-dir", str(backup_dir),
+            "--adapters-dir", str(adapters_dir),
+        ]
+    )
+
+    assert (backup_dir / "optuna.db").read_bytes() == b"DB"
+    assert (backup_dir / "adapters" / "cand-run-a" / "adapter_config.json").is_file()
+
+    restored_dir = tmp_path / "restored"
+    colab_sync.main(["restore-study", "--local-dir", str(restored_dir), "--backup-dir", str(backup_dir)])
+    assert (restored_dir / "optuna.db").read_bytes() == b"DB"
+    assert not (restored_dir / "adapters").exists()
+
+
+def test_colab_sync_source_never_references_test_split_for_adapters() -> None:
+    """A lista de permissão dos adapters não inclui nenhum arquivo de dataset/`test.jsonl`."""
+    from finetuning import colab_sync
+
+    assert not any(name.endswith(".jsonl") for name in colab_sync.ADAPTER_SYNCABLE_FILES)
+    assert "optimizer.pt" not in colab_sync.ADAPTER_SYNCABLE_FILES

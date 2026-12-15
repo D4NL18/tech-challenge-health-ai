@@ -16,6 +16,8 @@ Regras:
     - LGPD/RIPD: `colab_ai_features_disabled=True` obrigatório quando `kind="colab"`.
     - Segurança: `HF_TOKEN` lido exclusivamente de variável de ambiente e nunca exposto em logs,
       exceções ou arquivos JSON.
+    - Adapters do estágio 2: `sync-artifacts --adapters-dir` copia para `<backup>/adapters/` apenas
+      os arquivos do adapter (lista de permissão); `restore-study` não os restaura.
 ==================================================================================================
 """
 
@@ -25,6 +27,7 @@ import argparse
 import hashlib
 import importlib.metadata
 import json
+import logging
 import os
 import posixpath
 import shutil
@@ -34,6 +37,8 @@ from pathlib import Path
 from typing import Any, Final, Literal
 
 from finetuning.config import HPOConfig, TrainingEnvironmentRecord, load_hpo_config
+
+logger = logging.getLogger(__name__)
 
 APPROVED_DPO_STATUSES: Final[frozenset[str]] = frozenset({"approved"})
 CRITICAL_TRAINING_LIBS: Final[tuple[str, ...]] = (
@@ -46,6 +51,28 @@ CRITICAL_TRAINING_LIBS: Final[tuple[str, ...]] = (
 SYNCABLE_EXTENSIONS: Final[frozenset[str]] = frozenset({".db", ".json", ".csv"})
 DRIVE_MOUNT_PREFIX: Final[str] = "/content/drive"
 FORBIDDEN_DATASET_FILES: Final[frozenset[str]] = frozenset({"test.jsonl"})
+
+# Backup dos adapters do estágio 2 (para exportar o vencedor): lista de PERMISSÃO por nome de arquivo,
+# então checkpoints intermediários, `optimizer.pt`, `scheduler.pt`, `trainer_state.json`, datasets e
+# qualquer outro arquivo nunca são copiados. Os tokenizers são pequenos e cabem no Drive.
+ADAPTER_BACKUP_SUBDIR: Final[str] = "adapters"
+ADAPTER_REQUIRED_FILES: Final[frozenset[str]] = frozenset({"adapter_config.json", "adapter_model.safetensors"})
+ADAPTER_TOKENIZER_FILES: Final[frozenset[str]] = frozenset(
+    {
+        "tokenizer.json",
+        "tokenizer_config.json",
+        "special_tokens_map.json",
+        "tokenizer.model",
+        "vocab.json",
+        "merges.txt",
+        "added_tokens.json",
+        "chat_template.jinja",
+        "chat_template.json",
+    }
+)
+ADAPTER_SYNCABLE_FILES: Final[frozenset[str]] = ADAPTER_REQUIRED_FILES | ADAPTER_TOKENIZER_FILES
+MAX_TOKENIZER_FILE_BYTES: Final[int] = 64 * 1024 * 1024
+ADAPTER_SUBDIR_IN_RUN: Final[str] = "adapter"
 
 
 def validate_dataset_approval(
@@ -203,6 +230,64 @@ def sync_study_artifacts(
         destination = target_root / candidate.name
         _atomic_copy_file(candidate, destination)
         synced_files.append(destination)
+
+    return synced_files
+
+
+def _is_adapter_file_syncable(file_path: Path) -> bool:
+    """Aceita só arquivos regulares da lista de permissão (tokenizers com limite de tamanho)."""
+    if file_path.is_symlink() or not file_path.is_file():
+        return False
+    if file_path.name in ADAPTER_REQUIRED_FILES:
+        return True
+    return file_path.name in ADAPTER_TOKENIZER_FILES and file_path.stat().st_size <= MAX_TOKENIZER_FILE_BYTES
+
+
+def _copy_file_if_changed(src_path: Path, dst_path: Path) -> None:
+    """Copia atomicamente, pulando o arquivo quando o destino já tem o mesmo conteúdo (idempotência)."""
+    if dst_path.is_file() and compute_file_sha256(src_path) == compute_file_sha256(dst_path):
+        return
+    _atomic_copy_file(src_path, dst_path)
+
+
+def sync_adapter_artifacts(
+    adapters_dir: str | Path,
+    backup_dir: str | Path,
+) -> list[Path]:
+    """
+    Copia os adapters do estágio 2 para `<backup_dir>/adapters/<run_id>/` de forma atômica e idempotente.
+
+    Cada subpasta de `adapters_dir` é um run; o adapter fica em `<run>/adapter/` (layout de
+    `train_once`) ou direto em `<run>/`. Só os arquivos da lista de permissão são copiados
+    (`adapter_config.json`, `adapter_model.safetensors` e tokenizers pequenos): checkpoints
+    intermediários, `optimizer.pt` e dados de treino nunca saem da VM. Runs sem os dois arquivos
+    obrigatórios (adapter incompleto) são ignorados com aviso, para não exportar lixo.
+    """
+    source_root = Path(adapters_dir)
+    if not source_root.is_dir():
+        raise FileNotFoundError(f"Diretório local de adapters não encontrado: {source_root}")
+
+    target_root = Path(backup_dir) / ADAPTER_BACKUP_SUBDIR
+    synced_files: list[Path] = []
+
+    for run_dir in sorted(source_root.iterdir()):
+        if run_dir.is_symlink() or not run_dir.is_dir():
+            continue
+        adapter_dir = run_dir / ADAPTER_SUBDIR_IN_RUN
+        if not adapter_dir.is_dir():
+            adapter_dir = run_dir
+
+        files = [candidate for candidate in sorted(adapter_dir.iterdir()) if _is_adapter_file_syncable(candidate)]
+        if not ADAPTER_REQUIRED_FILES <= {candidate.name for candidate in files}:
+            logger.warning("Adapter incompleto ignorado na sincronização: %s", run_dir.name)
+            continue
+
+        destination_dir = target_root / run_dir.name
+        destination_dir.mkdir(parents=True, exist_ok=True)
+        for source_file in files:
+            destination = destination_dir / source_file.name
+            _copy_file_if_changed(source_file, destination)
+            synced_files.append(destination)
 
     return synced_files
 
@@ -520,6 +605,11 @@ def _cli_sync_artifacts(args: argparse.Namespace) -> None:
     synced = sync_study_artifacts(args.local_dir, args.backup_dir)
     print(f"Arquivos sincronizados no Drive ({len(synced)}): {[p.name for p in synced]}")
 
+    if args.adapters_dir:
+        adapter_files = sync_adapter_artifacts(args.adapters_dir, args.backup_dir)
+        adapter_runs = sorted({path.parent.name for path in adapter_files})
+        print(f"Adapters sincronizados no Drive ({len(adapter_runs)} runs): {adapter_runs}")
+
     if args.hf_repo_id and args.path_in_repo:
         oid = push_artifacts_to_hf(
             repo_id=args.hf_repo_id,
@@ -575,6 +665,12 @@ def _build_parser() -> argparse.ArgumentParser:
     p_sync.add_argument("--backup-dir", required=True)
     p_sync.add_argument("--hf-repo-id", default=None)
     p_sync.add_argument("--path-in-repo", default=None)
+    p_sync.add_argument(
+        "--adapters-dir",
+        default=None,
+        help="Pasta com os adapters do estágio 2 (<run>/adapter/); copia só os arquivos do adapter "
+        "para <backup-dir>/adapters/.",
+    )
     p_sync.add_argument("--commit-message", default="chore(f3): sync colab training artifacts")
     p_sync.set_defaults(func=_cli_sync_artifacts)
 
