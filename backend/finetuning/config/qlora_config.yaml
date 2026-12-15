@@ -1,0 +1,70 @@
+# ==================================================================================================
+# Configuração base de treino QLoRA (F3, ADR-001 Adendo 1/2, D12)
+# ==================================================================================================
+base_model: "meta-llama/Llama-3.2-1B-Instruct"
+
+lora:
+  r: 16
+  alpha: 32
+  dropout: 0.05
+  target_modules: "all-linear"
+  use_rslora: false
+
+quantization:
+  load_in_4bit: true
+  quant_type: "nf4"
+  double_quant: true
+  compute_dtype: "float32"
+
+training:
+  lr: 0.0002
+  epochs: 4
+  batch_size: 8
+  grad_accum: 2
+  effective_batch_size: 16
+  max_seq_length: 1024
+  eval_steps: 30
+  early_stopping_patience: 3
+  save_strategy: "steps"
+  save_steps: 30
+  save_total_limit: 2
+  resume_from_checkpoint: true
+  warmup_ratio: 0.05
+  scheduler: "cosine"
+  weight_decay: 0.01
+  neftune_noise_alpha: 0
+  packing: true
+  fp16: false
+  bf16: false
+  allow_tf32: false
+  seed: 42
+
+backend:
+  use_unsloth: false
+
+environment:
+  kind: "colab"
+  gpu_target: "L4"
+  batch_size_by_gpu:
+    L4:
+      batch_size: 8
+      grad_accum: 2
+    T4:
+      batch_size: 4
+      grad_accum: 4
+    GTX_1660_SUPER:
+      batch_size: 2
+      grad_accum: 8
+    CPU_SMOKE:
+      batch_size: 1
+      grad_accum: 1
+
+paths:
+  data_dir: "data/finetuning/processed"
+  tokenized_cache_dir: "artifacts/tokenized_cache"
+  adapters_dir: "artifacts/adapters"
+  weights_dir: "weights/llm"
+  hpo_dir: "weights/llm/hpo"
+  triage_dir: "weights/llm/triage"
+  registry_dir: "weights/llm/registry"
+

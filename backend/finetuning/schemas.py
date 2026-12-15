@@ -33,11 +33,11 @@ ID_PART_SEPARATOR: Final[str] = "\x1f"  # separador improvável em texto; evita 
 TARGET_VOLUMES: Final[dict[str, int]] = {
     "pubmedqa": 1000,
     "medquad": 300,
-    "protocol_qa": 400,
-    "faq_medico": 200,
-    "laudo": 200,
-    "receita_sugestao": 100,
-    "procedimento": 100,
+    "protocol_qa": 450,
+    "faq_medico": 250,
+    "laudo": 300,
+    "receita_sugestao": 200,
+    "procedimento": 200,
 }
 
 # Termos (en + pt, minúsculos) para filtrar MedQuAD ao escopo P-042 (saúde da mulher).

@@ -37,8 +37,8 @@ SOURCE_NAME: Final[str] = "synthetic_protocol_qa"
 PROMPT_FILE: Final[str] = "protocol_qa.md"
 SYSTEM_SECTION: Final[str] = "SYSTEM"
 USER_SECTION: Final[str] = "USER"
-PAIR_COUNT_CHOICES: Final[tuple[int, ...]] = (2, 3)
-CHUNK_MAX_CHARS: Final[int] = 1500
+PAIR_COUNT_CHOICES: Final[tuple[int, ...]] = (3, 4)
+CHUNK_MAX_CHARS: Final[int] = 1200
 CHUNK_MIN_CHARS: Final[int] = 200
 DISCLAIMER: Final[str] = "Conteúdo educacional; a decisão clínica cabe ao médico responsável."
 SYNTHETIC_LICENSE: Final[str] = "Sintético derivado de diretriz; não validado por médico"
@@ -96,8 +96,9 @@ class ProtocolQAGenerator:
         return f"{system}\n\n{user}"
 
     def _cache_path(self, text: str, source_file: str, page: int) -> Path:
-        """Chave de cache estável por conteúdo, origem e página."""
-        digest = hashlib.sha256(f"{source_file}|{page}|{text}".encode("utf-8")).hexdigest()
+        """Chave de cache estável por conteúdo, origem, página e prompt."""
+        prompt_hash = hashlib.sha256(self._system.encode("utf-8")).hexdigest()[:8]
+        digest = hashlib.sha256(f"{source_file}|{page}|{prompt_hash}|{text}".encode("utf-8")).hexdigest()
         return self.cache_dir / f"{digest[:CACHE_KEY_HEX_LENGTH]}.json"
 
     def _to_records(self, pairs: list[dict], source_file: str, page: int) -> list[CorpusRecord]:

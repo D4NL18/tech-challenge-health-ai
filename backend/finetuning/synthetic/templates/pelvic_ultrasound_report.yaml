@@ -6,21 +6,95 @@ license: "Sintético (CC0), não validado por médico"
 instruction_variants:
   - "Redija um laudo de ultrassonografia pélvica descrevendo os achados ovarianos informados."
   - "Estruture os achados abaixo em laudo de ultrassom pélvico e relacione aos critérios de Rotterdam."
+  - "Elabore o rascunho de laudo ultrassonográfico pélvico contemplando útero, endométrio, ovários e correlação com SOP."
+  - "Transforme os parâmetros ecográficos abaixo em um relatório pélvico estruturado com análise dos critérios de Rotterdam."
+  - "Formate os dados de ultrassonografia ginecológica em laudo técnico educacional avaliando morfologia policística."
+  - "Gere um laudo descritivo de ultrassom pélvico destacando contagem folicular, volume ovariano e interpretação segundo Rotterdam."
+  - "Com base nos achados ecográficos descritos, redija um laudo pélvico objetivo para apoio à investigação de SOP."
+  - "Organize os achados uterinos e anexiais informados em relatório ultrassonográfico padronizado."
 fields:
-  via: ["transvaginal", "pélvica suprapúbica"]
-  utero: ["de dimensões e contornos normais", "com leiomioma intramural pequeno", "retrovertido, sem alterações"]
-  contagem_folicular: [6, 8, 12, 15, 20, 24]   # folículos de 2-9 mm por ovário
-  volume_ovariano_ml: [6.5, 8.0, 10.5, 12.0, 14.5]
+  via:
+    - "transvaginal"
+    - "pélvica suprapúbica"
+    - "transvaginal complementar à via suprapúbica"
+  indicacao_clinica:
+    - "investigação de irregularidade menstrual e oligomenorreia"
+    - "avaliação de hiperandrogenismo clínico e suspeita de SOP"
+    - "controle ginecológico de rotina"
+    - "investigação de dor pélvica recorrente"
+    - "avaliação de infertilidade anovulatória"
+    - "acompanhamento de miomatose uterina prévia"
+    - "investigação de sangramento uterino anormal"
+  utero:
+    - "em anteversoflexão, de dimensões, contornos e ecotextura miometrial normais"
+    - "em anteversoflexão, com pequeno nódulo hipoecoico intramural sugestivo de leiomioma"
+    - "em retroversoflexão, de dimensões preservadas e contornos regulares"
+    - "de dimensões discretamente aumentadas e ecotextura discretamente heterogênea"
+    - "centrado, de morfologia anatômica habitual, sem lesões focais miometriais"
+    - "em médio-versão, com contornos regulares e miométrio homogêneo"
+  endometrio:
+    - "centrado, fino e linear, compatível com fase menstrual inicial"
+    - "de aspecto trilaminar e homogêneo, compatível com fase proliferativa"
+    - "homogêneo e ecogênico, compatível com fase secretora do ciclo"
+    - "regular e bem delimitado, sem imagens sugestivas de pólipos"
+    - "discretamente espessado de forma homogênea, a correlacionar com fase do ciclo"
+  fundo_de_saco:
+    - "fundo de saco posterior livre, sem coleções"
+    - "discreta lâmina de líquido livre em fundo de saco posterior, de aspecto fisiológico"
+    - "ausência de líquido livre ou massas anexiais expansivas na pelve"
+  contagem_folicular: [5, 7, 9, 12, 16, 20, 23, 26, 30]   # folículos de 2-9 mm por ovário
+  volume_ovariano_ml: [5.4, 7.2, 8.8, 9.6, 10.8, 12.4, 14.2, 16.5]
+  distribuicao_folicular:
+    - "distribuição periférica em colar de pérolas com estroma central hiperecoico"
+    - "distribuição homogênea pelo parênquima ovariano, sem espessamento estromal"
+    - "predomínio periférico com folículos de dimensões entre 2 e 9 mm"
+    - "aspecto folicular habitual para a faixa etária reprodutiva"
 rotterdam:
   criterios: ["oligo/anovulação", "hiperandrogenismo clínico ou laboratorial", "ovários policísticos à ultrassonografia"]
   regra: "Dois de três critérios, após exclusão de outras etiologias"
   morfologia_policistica: {foliculos_por_ovario_gte: 20, volume_ovariano_ml_gt: 10}
 output_template: |
   LAUDO DE ULTRASSONOGRAFIA PÉLVICA ({via}) (modelo sintético educacional)
+  Indicação clínica: {indicacao_clinica}
   Útero: {utero}
-  Ovários: contagem folicular {contagem_folicular} por ovário; volume {volume_ovariano_ml} mL.
+  Endométrio: {endometrio}
+  Ovários: contagem folicular de {contagem_folicular} folículos por ovário; volume ovariano de {volume_ovariano_ml} cm³; {distribuicao_folicular}.
+  Pelve: {fundo_de_saco}
   Correlação: {correlacao_rotterdam}
   Aviso: documento sintético para fins educacionais; o diagnóstico de SOP exige correlação clínica e laboratorial pelo médico responsável.
+output_templates:
+  - |
+    LAUDO DE ULTRASSONOGRAFIA PÉLVICA ({via}) (modelo sintético educacional)
+    Indicação clínica: {indicacao_clinica}
+    Útero: {utero}
+    Endométrio: {endometrio}
+    Ovários: contagem folicular de {contagem_folicular} folículos por ovário; volume ovariano de {volume_ovariano_ml} cm³; {distribuicao_folicular}.
+    Pelve: {fundo_de_saco}
+    Correlação: {correlacao_rotterdam}
+    Aviso: documento sintético para fins educacionais; o diagnóstico de SOP exige correlação clínica e laboratorial pelo médico responsável.
+  - |
+    RELATÓRIO ECOGRÁFICO GINECOLÓGICO (abordagem {via})
+    Motivo do exame: {indicacao_clinica}.
+    Avaliação uterina: órgão {utero}, com eco endometrial {endometrio}.
+    Avaliação anexial: ovários com {contagem_folicular} folículos de 2 a 9 mm por ovário e volume estimado em {volume_ovariano_ml} cm³, apresentando {distribuicao_folicular}.
+    Cavidade pélvica: {fundo_de_saco}.
+    Impressão pelos critérios de Rotterdam: {correlacao_rotterdam}
+    Aviso: rascunho sintético educacional; interpretação definitiva e diagnóstico de SOP cabem ao médico assistente.
+  - |
+    ULTRASSOM PÉLVICO ESTRUTURADO — ABORDAGEM {via}
+    - Indicação: {indicacao_clinica}
+    - Miométrio e útero: {utero}
+    - Linha endometrial: {endometrio}
+    - Morfologia ovariana: {contagem_folicular} folículos/ovário, volume {volume_ovariano_ml} cm³, {distribuicao_folicular}
+    - Demais achados pélvicos: {fundo_de_saco}
+    - Análise de Rotterdam: {correlacao_rotterdam}
+    Aviso: conteúdo educacional sintético; correlacionar com clínica e dosagens hormonais.
+  - |
+    SUMÁRIO DE ULTRASSONOGRAFIA PÉLVICA ({via})
+    Exame solicitado para {indicacao_clinica}. Útero {utero}; endométrio {endometrio}.
+    Nos ovários, identificam-se {contagem_folicular} folículos por ovário com volume de {volume_ovariano_ml} cm³ ({distribuicao_folicular}). Na pelve, observa-se {fundo_de_saco}.
+    Conclusão ecográfica: {correlacao_rotterdam}
+    Aviso: documento sintético educacional; decisão diagnóstica sob responsabilidade médica.
 pii_plan:
   rate: 0.10
   fields: [nome_paciente, cpf, telefone, data_nascimento, email, endereco]

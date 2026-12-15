@@ -21,6 +21,8 @@ from app.assistant.llm.provider import (
     LocalLlamaEngine,
 )
 from app.assistant.llm.rate_limit import RateLimiter
+from app.assistant.llm.registry import ModelRegistry, QuantizationParity, Scorecard
+from app.assistant.llm.registry import ModelCandidate as RegistryModelCandidate
 from app.assistant.llm.response_cache import ExactResponseCache
 from app.assistant.llm.skew_check import SkewCheckResult, check_candidate_skew
 
@@ -37,6 +39,10 @@ __all__ = [
     "LocalLlamaEngine",
     "MAX_TIER_CACHE_TTL_S",
     "ModelPricing",
+    "ModelRegistry",
+    "QuantizationParity",
+    "RegistryModelCandidate",
+    "Scorecard",
     "PaidTierGuard",
     "RateLimiter",
     "RequestDeadline",
