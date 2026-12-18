@@ -8,7 +8,7 @@ Objetivo:
     imutável, reutilizando `merge_and_export`, `eval_generation`, `triage` e `register_candidates`:
       1. `select_runs`: lê `stage2_comparison.json` e separa o run vencedor e o `warm-start-default`.
       2. `merge`  : merge do adapter vencedor sobre o modelo base em fp16 (`merge_adapter`).
-      3. `gguf`   : converte para GGUF f16 e quantiza Q4_K_M com o llama.cpp; nomeia o arquivo com
+      3. `gguf`   : converte para GGUF f16 e quantiza (Q4_K_M ou `--quant`) com o llama.cpp; nomeia com
                     o nome imutável `<candidate_id>-<version>-<sha8>.gguf`.
       4. `parity` : mede acurácia PubMedQA e conformidade de formato do fp16 e do GGUF no MESMO
                     subconjunto de seleção do `val`; bloqueia se a queda passar da tolerância do
@@ -105,6 +105,9 @@ ADAPTER_REQUIRED_FILES: Final[tuple[str, ...]] = ("adapter_config.json", "adapte
 SEMVER_PATTERN: Final[re.Pattern[str]] = re.compile(r"^v\d+\.\d+\.\d+$")
 LLAMA_BUILD_PATTERN: Final[re.Pattern[str]] = re.compile(r"(?:version:\s*|\bb)(\d{3,6})")
 LATENCY_QUESTION_COUNT: Final[int] = 20
+# Níveis aceitos pelo `--quant`: o padrão do plano é Q4_K_M; os demais preservam mais fidelidade
+# e servem de remédio quando o Q4_K_M reprova na paridade (a tolerância do gate não muda).
+SUPPORTED_GGUF_QUANTS: Final[tuple[str, ...]] = (DEFAULT_GGUF_QUANT, "Q5_K_M", "Q6_K", "Q8_0")
 LLAMA_SERVER_CTX_SIZE: Final[int] = 4096
 GENERATION_MAX_TOKENS: Final[int] = 512
 GENERATION_SEED: Final[int] = 42
@@ -179,13 +182,16 @@ class ExportSettings:
     port: int = DEFAULT_LLAMA_SERVER_PORT
     pubmedqa_samples: int | None = None
     format_samples: int | None = None
+    quant: str = DEFAULT_GGUF_QUANT
 
     def __post_init__(self) -> None:
-        """Valida identificador e versão semântica antes de qualquer efeito colateral."""
+        """Valida identificador, versão semântica e quantização antes de qualquer efeito colateral."""
         if not CANDIDATE_ID_PATTERN.match(self.candidate_id) or ".." in self.candidate_id:
             raise ValueError(f"candidate_id inválido: {self.candidate_id!r}")
         if not SEMVER_PATTERN.match(self.version):
             raise ValueError(f"version inválida: {self.version!r}; use o formato vMAJOR.MINOR.PATCH")
+        if self.quant not in SUPPORTED_GGUF_QUANTS:
+            raise ValueError(f"quant inválida: {self.quant!r}; use uma de {SUPPORTED_GGUF_QUANTS}")
 
 
 class ExportState(BaseModel):
@@ -201,6 +207,7 @@ class ExportState(BaseModel):
     gguf_path: str | None = None
     gguf_filename: str | None = None
     gguf_sha256: str | None = None
+    gguf_quant: str = DEFAULT_GGUF_QUANT
     llama_cpp_version: str | None = None
     fp16_metrics: dict[str, float] | None = None
     gguf_metrics: dict[str, float] | None = None
@@ -623,7 +630,7 @@ def assert_version_available(settings: ExportSettings, gguf_sha256: str) -> None
 
 
 def run_gguf(settings: ExportSettings) -> ExportState:
-    """Converte o modelo mesclado em GGUF f16, quantiza em Q4_K_M e renomeia para o nome imutável."""
+    """Converte o modelo mesclado em GGUF f16, quantiza (`settings.quant`) e dá o nome imutável."""
     state = load_state(settings)
     if not state.merged_dir or not Path(state.merged_dir).is_dir():
         raise ExportBlockedError("Modelo mesclado ausente; execute o subcomando `merge` antes.")
@@ -633,7 +640,7 @@ def run_gguf(settings: ExportSettings) -> ExportState:
     convert_to_gguf(
         state.merged_dir,
         pending,
-        quant=DEFAULT_GGUF_QUANT,
+        quant=settings.quant,
         llama_cpp_dir=tools.source_dir,
         quantize_bin=tools.quantize_binary,
     )
@@ -652,6 +659,7 @@ def run_gguf(settings: ExportSettings) -> ExportState:
             "gguf_path": str(final_path),
             "gguf_filename": filename,
             "gguf_sha256": gguf_sha256,
+            "gguf_quant": settings.quant,
             "llama_cpp_version": detect_llama_cpp_version(tools.server_binary),
         }
     )
@@ -984,7 +992,7 @@ def _publish(settings: ExportSettings, context: RegistryContext) -> Publication:
 
 
 def _finalist_artifacts(settings: ExportSettings, publication: Publication, state: ExportState) -> dict[str, Any]:
-    artifacts: dict[str, Any] = {"gguf_filename": state.gguf_filename, "gguf_quant": DEFAULT_GGUF_QUANT}
+    artifacts: dict[str, Any] = {"gguf_filename": state.gguf_filename, "gguf_quant": state.gguf_quant}
     if publication.gcs_uri:
         artifacts["gcs_uri"] = publication.gcs_uri
         artifacts["bucket"] = settings.bucket
@@ -1011,7 +1019,7 @@ def _finalist_training(settings: ExportSettings, context: RegistryContext) -> di
         "quantization_metrics": {"fp16": state.fp16_metrics, "gguf": state.gguf_metrics},
         "export": {
             "merge_dtype": "float16",
-            "gguf_quant": DEFAULT_GGUF_QUANT,
+            "gguf_quant": state.gguf_quant,
             "winner_run_id": context.selection.winner_run_id,
             "default_run_id": context.selection.default_run_id,
         },
@@ -1204,6 +1212,9 @@ def _build_arg_parser() -> argparse.ArgumentParser:
     common.add_argument("--port", type=int, default=DEFAULT_LLAMA_SERVER_PORT)
     common.add_argument("--pubmedqa-samples", type=int, default=None)
     common.add_argument("--format-samples", type=int, default=None)
+    common.add_argument(
+        "--quant", choices=SUPPORTED_GGUF_QUANTS, default=DEFAULT_GGUF_QUANT, help="Quantização do GGUF (etapa `gguf`)."
+    )
 
     parser = argparse.ArgumentParser(description="Export por candidato: merge, GGUF, paridade, latência e registro.")
     subparsers = parser.add_subparsers(dest="command", required=True)
@@ -1236,6 +1247,7 @@ def _settings_from_args(args: argparse.Namespace) -> ExportSettings:
         port=args.port,
         pubmedqa_samples=args.pubmedqa_samples,
         format_samples=args.format_samples,
+        quant=args.quant,
     )
 
 

@@ -16,6 +16,7 @@ Objetivo:
 
 from __future__ import annotations
 
+import dataclasses
 import json
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
@@ -487,6 +488,26 @@ def test_run_gguf_converts_hashes_and_renames_to_immutable_name(
     assert convert_calls[0]["quant"] == "Q4_K_M"
     assert Path(convert_calls[0]["llama_cpp_dir"]) == settings.llama_cpp_dir
     assert convert_calls[0]["quantize_bin"] is not None
+
+
+def test_run_gguf_with_higher_quant_records_it_in_state(
+    settings: export_pipeline.ExportSettings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Remédio para paridade reprovada: troca a quantização (não a tolerância) e a rastreia."""
+    _fake_merge(monkeypatch)
+    convert_calls = _fake_convert(monkeypatch)
+    higher = dataclasses.replace(settings, quant="Q5_K_M")
+    export_pipeline.run_merge(higher)
+
+    state = export_pipeline.run_gguf(higher)
+
+    assert convert_calls[0]["quant"] == "Q5_K_M"
+    assert state.gguf_quant == "Q5_K_M"
+
+
+def test_settings_rejects_unsupported_quant(settings: export_pipeline.ExportSettings) -> None:
+    with pytest.raises(ValueError, match="quant"):
+        dataclasses.replace(settings, quant="Q2_K")
 
 
 def test_run_gguf_requires_previous_merge(settings: export_pipeline.ExportSettings) -> None:
