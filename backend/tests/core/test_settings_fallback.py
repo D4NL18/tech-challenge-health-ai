@@ -1,5 +1,5 @@
 """
-Testes TDD de ``app.core.settings`` para a reabertura R5-a/b da F0 (fine-tuned padrao, Hydrogen fallback).
+Testes TDD de ``app.core.settings`` para a reabertura R5-a/b da F0 (fine-tuned padrao, Helium fallback).
 
 Objetivo:
     Fixar ANTES do codigo os campos novos de ``AssistantSettings`` e seus defaults fail-safe:
@@ -9,13 +9,13 @@ Fontes:
     - ``F00-fundacao.md`` (passo 0.1, R5) e ``STATE_REV_fallback-arquitetura.md`` (secao 4): campos e validadores.
     - ``ADR-014`` Adendo 2 (tier check <= 15 min, fallback so em ``synthetic``) e ``ADR-009`` A4.3.
     - ``00-custos-finops.md`` (finance-advisor): numeros FINAIS que prevalecem sobre os provisorios do
-      architect (0,20/dia, 2,00/mes, cap 3,00, 30 por usuario): Hydrogen US$0,10/dia e US$0,50/mes,
+      architect (0,20/dia, 2,00/mes, cap 3,00, 30 por usuario): Helium US$0,10/dia e US$0,50/mes,
       spend cap Gemini US$1,50 (B1) e 15 respostas por usuario/dia no fine-tuned.
 
 Decisoes dos testes:
     - Unitarios puros: ``_env_file=None`` e ambiente limpo (sem rede, sem GPU, sem disco).
     - Mensagens de erro nao podem ecoar o valor recebido (o RIPD trata id/credencial como sensiveis).
-    - As cotas "Hydrogen 5/dia por usuario" e "fine-tuned 40/dia global" NAO sao campos de settings no
+    - As cotas "Helium 5/dia por usuario" e "fine-tuned 40/dia global" NAO sao campos de settings no
       STATE_REV (so ``llm_daily_quota_per_user`` existe); por isso nao sao testadas aqui (F7/F9 decidem).
 """
 
@@ -79,8 +79,8 @@ class TestFailSafeDefaults:
     def test_tier_check_ttl_defaults_to_900_seconds(self, clean_env):
         assert _settings().gemini_tier_check_ttl_s == 900
 
-    def test_gemini_fallback_model_is_hydrogen(self, clean_env):
-        assert _settings().gemini_fallback_model == "gemini-4-hydrogen"
+    def test_gemini_fallback_model_is_helium(self, clean_env):
+        assert _settings().gemini_fallback_model == "gemini-helium"
 
     def test_gemini_switches_are_all_off(self, clean_env):
         settings = _settings()
@@ -161,13 +161,13 @@ class TestDefaultCandidateIsNeverGemini:
     @pytest.mark.parametrize(
         "candidate",
         [
-            "gemini-4-hydrogen",
-            "gemini-4-hydrogen-pgv",
+            "gemini-helium",
+            "gemini-helium-pgv",
             "gemini-3.8-flash",
             "gemini-x",
-            "Gemini-4-Hydrogen",  # caixa nao pode burlar o bloqueio
-            "GEMINI-4-HYDROGEN",
-            "meu-hydrogen-ft",  # F00 0.1: tambem recusa "hydrogen"/"neon" em qualquer posicao
+            "Gemini Helium",  # caixa nao pode burlar o bloqueio
+            "GEMINI-HELIUM",
+            "meu-helium-ft",  # F00 0.1: tambem recusa "helium"/"neon" em qualquer posicao
             "gemini-4-neon",
         ],
     )
@@ -179,16 +179,16 @@ class TestDefaultCandidateIsNeverGemini:
         assert _settings(assistant_default_candidate=None).assistant_default_candidate is None
 
     def test_env_gemini_candidate_fails(self, clean_env):
-        clean_env.setenv("ASSISTANT_DEFAULT_CANDIDATE", "gemini-4-hydrogen")
+        clean_env.setenv("ASSISTANT_DEFAULT_CANDIDATE", "gemini-helium")
         with pytest.raises(ValidationError):
             _settings()
 
 
 class TestGeminiFallbackModelIsPinned:
     def test_accepts_pinned_id(self, clean_env):
-        assert _settings(gemini_fallback_model="gemini-4-hydrogen").gemini_fallback_model == "gemini-4-hydrogen"
+        assert _settings(gemini_fallback_model="gemini-helium").gemini_fallback_model == "gemini-helium"
 
-    @pytest.mark.parametrize("model", ["gemini-4-hydrogen-latest", "gemini-latest", "GEMINI-4-HYDROGEN-LATEST"])
+    @pytest.mark.parametrize("model", ["gemini-helium-latest", "gemini-latest", "GEMINI-HELIUM-LATEST"])
     def test_rejects_latest_aliases(self, clean_env, model):
         # Alias -latest troca o modelo sem passar pelo scorecard congelado (D13).
         with pytest.raises(ValidationError):

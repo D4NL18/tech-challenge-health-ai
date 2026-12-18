@@ -143,9 +143,9 @@ Defesa em camadas (`rule-ai-rag-and-vector-db-rules` 1, `rag-expert` 4):
 - **Observabilidade da recuperação:** o evento `RETRIEVAL` registra só `{corpus_version, embedding_model, mode, k, n_returned, top_score, confidence, expanded, retrieval_time_s, query_sha256}` (**[Rev. IA]** `latency_ms` passa a `retrieval_time_s`, nome que a F8 e a F9 9.13 já usam) (nunca o texto da consulta nem dos trechos). Alertas (log estruturado e contador no painel da F9): `n_returned == 0`, `top_score < rag_min_score`, `latency_ms` acima do orçamento de 300 ms (alerta crítico acima de 5 s, limiar da regra de RAG) e `RETRIEVAL_FAILED`.
 - **Fim do Chroma:** depois da migração, `chromadb`, `langchain-chroma` e o binário `knowledge_base/vector_db/` saem do repositório e da imagem, que fica menor (menos custo no Artifact Registry).
 
-## 12. Relação com o File Search do Google (`gemini-4-hydrogen`) **[Rev. IA]**
+## 12. Relação com o File Search do Google (`gemini-helium`) **[Rev. IA]**
 
-Decisão de 2026-11-27: o Hydrogen é o modelo ativo. O pgvector continua sendo o repositório de verdade e o caminho de recuperação do fluxo da F8; o File Search é cópia derivada dos mesmos trechos (um documento por `chunk_id`), para o motor `gemini_fs`.
+Decisão de 2026-11-27: o Helium é o modelo ativo. O pgvector continua sendo o repositório de verdade e o caminho de recuperação do fluxo da F8; o File Search é cópia derivada dos mesmos trechos (um documento por `chunk_id`), para o motor `gemini_fs`.
 
 | Aspecto | pgvector (F6) | File Search (F7 7.10) |
 | :--- | :--- | :--- |
@@ -154,6 +154,6 @@ Decisão de 2026-11-27: o Hydrogen é o modelo ativo. O pgvector continua sendo 
 | Citação e fonte | `chunk_id` no rótulo do contexto | `custom_metadata.chunk_id` na anotação de citação; fonte exibida sempre do `protocol_chunks` |
 | "Sem base" (P-041) | Limiar calibrado | Ausência de grounding válido |
 | Custo | Trechos como entrada | Trechos como entrada + indexação (US$0,15/1M tokens, uma vez por versão) |
-| Padrão do Hydrogen | **Provisório** (por medição na F10 pode mudar) | Alternativa escolhível |
+| Padrão do Helium | **Provisório** (por medição na F10 pode mudar) | Alternativa escolhível |
 
-A ablação da F6 (modelo de embeddings, tamanho, híbrida, rerank) vale para o pgvector; a comparação pgvector × File Search é da F10 (`gemini-4-hydrogen-pgv` × `gemini-4-hydrogen-fs`), com a regra de decisão pré-registrada na F7 7.10.
+A ablação da F6 (modelo de embeddings, tamanho, híbrida, rerank) vale para o pgvector; a comparação pgvector × File Search é da F10 (`gemini-helium-pgv` × `gemini-helium-fs`), com a regra de decisão pré-registrada na F7 7.10.

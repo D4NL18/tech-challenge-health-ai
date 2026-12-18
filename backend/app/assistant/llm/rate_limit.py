@@ -5,7 +5,7 @@ MÓDULO: app/assistant/llm/rate_limit.py — Cotas Diárias por Usuário e Globa
 Objetivo:
     Aplicar limites diários (UTC) antes de disparar inferências:
       - Modelo fine-tuned local: padrão 15/dia por usuário e 40/dia global;
-      - Contingência/API externa (Hydrogen): padrão 5/dia por usuário.
+      - Contingência/API externa (Helium): padrão 5/dia por usuário.
     Qualquer estouro levanta `QuotaExceededError` (`AST-054`, HTTP 429).
 ==================================================================================================
 """
@@ -28,19 +28,19 @@ class RateLimiter:
         *,
         finetuned_user_daily_limit: int = 15,
         finetuned_global_daily_limit: int = 40,
-        hydrogen_user_daily_limit: int = 5,
+        helium_user_daily_limit: int = 5,
         clock: Callable[[], datetime] | None = None,
     ) -> None:
         if (
             finetuned_user_daily_limit <= 0
             or finetuned_global_daily_limit <= 0
-            or hydrogen_user_daily_limit <= 0
+            or helium_user_daily_limit <= 0
         ):
             raise ValueError("Limites diários de cota devem ser positivos.")
 
         self._finetuned_user_daily_limit = int(finetuned_user_daily_limit)
         self._finetuned_global_daily_limit = int(finetuned_global_daily_limit)
-        self._hydrogen_user_daily_limit = int(hydrogen_user_daily_limit)
+        self._helium_user_daily_limit = int(helium_user_daily_limit)
         self._clock: Callable[[], datetime] = clock or (lambda: datetime.now(timezone.utc))
         self._lock = threading.Lock()
         self._finetuned_user_counts: dict[tuple[str, str], int] = {}
@@ -79,6 +79,6 @@ class RateLimiter:
 
             api_key = (day_key, actor_id)
             api_count = self._api_user_counts.get(api_key, 0)
-            if api_count >= self._hydrogen_user_daily_limit:
+            if api_count >= self._helium_user_daily_limit:
                 raise QuotaExceededError(retry_after_s=retry_after_s)
             self._api_user_counts[api_key] = api_count + 1

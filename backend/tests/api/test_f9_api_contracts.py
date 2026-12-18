@@ -286,8 +286,8 @@ def _sample_candidates() -> list[CandidateView]:
             artifact_revision="rev2",
         ),
         CandidateView(
-            candidate_id="gemini-4-hydrogen-fs",
-            display_name="Gemini 4 Hydrogen (File Search)",
+            candidate_id="gemini-helium-fs",
+            display_name="Gemini Helium (File Search)",
             kind="api",
             provider="google-gemini",
             retrieval_backend="file_search",
@@ -301,8 +301,8 @@ def _sample_candidates() -> list[CandidateView]:
             artifact_revision="2026-11",
         ),
         CandidateView(
-            candidate_id="gemini-4-hydrogen-pgv",
-            display_name="Gemini 4 Hydrogen (Ablação pgv)",
+            candidate_id="gemini-helium-pgv",
+            display_name="Gemini Helium (Ablação pgv)",
             kind="api",
             provider="google-gemini",
             retrieval_backend="pgvector",
@@ -744,7 +744,7 @@ class TestAdminModelsAuditAndMetrics:
 
     @pytest.mark.parametrize(
         "bad_candidate",
-        ["failed-gate-ft", "stale-scorecard-ft", "gemini-4-hydrogen-pgv", "gemini-4-neon-fs", "unknown-id"],
+        ["failed-gate-ft", "stale-scorecard-ft", "gemini-helium-pgv", "gemini-4-neon-fs", "unknown-id"],
     )
     def test_activate_rejects_ineligible_stale_ablation_and_neon_with_422_ast_051(self, f9_env, bad_candidate):
         client = f9_env["client"]
@@ -782,7 +782,7 @@ class TestAdminModelsAuditAndMetrics:
 
         resp = client.put(
             "/api/admin/assistant-models/active",
-            json={"candidate_id": "gemini-4-hydrogen-fs"},
+            json={"candidate_id": "gemini-helium-fs"},
             headers=CSRF_HEADERS,
         )
         assert resp.status_code == 409
@@ -806,11 +806,11 @@ class TestAdminModelsAuditAndMetrics:
         # Ativa Gemini com tier pago confirmado -> warmup_triggered=False
         resp_api = client.put(
             "/api/admin/assistant-models/active",
-            json={"candidate_id": "gemini-4-hydrogen-fs"},
+            json={"candidate_id": "gemini-helium-fs"},
             headers=CSRF_HEADERS,
         )
         assert resp_api.status_code == 200
-        assert resp_api.json()["data"]["active_candidate_id"] == "gemini-4-hydrogen-fs"
+        assert resp_api.json()["data"]["active_candidate_id"] == "gemini-helium-fs"
         assert resp_api.json()["data"]["warmup_triggered"] is False
 
         activated_events = [
@@ -818,7 +818,7 @@ class TestAdminModelsAuditAndMetrics:
         ]
         assert len(activated_events) == 2
         assert activated_events[-1].actor_id == ADMIN_USER
-        assert activated_events[-1].payload["candidate_id"] == "gemini-4-hydrogen-fs"
+        assert activated_events[-1].payload["candidate_id"] == "gemini-helium-fs"
         assert activated_events[-1].payload["previous_model"] == "llama3-8b-onco-ft"
 
     def test_legacy_active_models_rejects_assistant_llm_with_422(self, f9_env):
@@ -827,7 +827,7 @@ class TestAdminModelsAuditAndMetrics:
 
         resp = client.post(
             "/api/admin/active-models",
-            json={"disease": "assistant_llm", "model_name": "gemini-4-hydrogen-fs"},
+            json={"disease": "assistant_llm", "model_name": "gemini-helium-fs"},
             headers=CSRF_HEADERS,
         )
         assert resp.status_code == 422

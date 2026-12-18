@@ -6,12 +6,12 @@ Objetivo:
     Construir e registrar no `ModelRegistry` (`weights/llm/registry/<candidate_id>.json`):
     - Finalistas fine-tuned (`kind="finetuned"`, `provider="llama_cpp"`, `selectable=True`);
     - Não finalistas da triagem e baselines (`kind="reference"`, `selectable=False`);
-    - Referência API Gemini (`gemini-4-hydrogen-pgv`, ADR-014 A2.2 / ADR-009 Adendo 4).
+    - Referência API Gemini (`gemini-helium-pgv`, ADR-014 A2.2 / ADR-009 Adendo 4).
 
 Regras:
     - `scorecard` inicia sempre como `None` na F3 (calculado apenas na F10 sobre `test` congelado).
-    - Referência Gemini canônica: `gemini-4-hydrogen-pgv` (`kind="api"`, `provider="gemini"`,
-      `selectable=True`, `serving_ref="gemini-4-hydrogen"`, `role="fallback_and_candidate"`).
+    - Referência Gemini canônica: `gemini-helium-pgv` (`kind="api"`, `provider="gemini"`,
+      `selectable=True`, `serving_ref="gemini-helium"`, `role="fallback_and_candidate"`).
     - É proibido registrar `gemini-4-neon-*` ou `gemini-*-ft` (ADR-014 A2.2 / A2.9).
 ==================================================================================================
 """
@@ -30,8 +30,8 @@ from app.assistant.llm.registry import (
     QuantizationParity,
 )
 
-GEMINI_REFERENCE_CANDIDATE_ID: Final[str] = "gemini-4-hydrogen-pgv"
-GEMINI_REFERENCE_MODEL_ID: Final[str] = "gemini-4-hydrogen"
+GEMINI_REFERENCE_CANDIDATE_ID: Final[str] = "gemini-helium-pgv"
+GEMINI_REFERENCE_MODEL_ID: Final[str] = "gemini-helium"
 GEMINI_REFERENCE_VERSION: Final[str] = "v1.0.0"
 FINETUNED_SERVING_PREFIX: Final[str] = "healthai-med-"
 DEFAULT_REGISTRY_DIR: Final[Path] = Path("weights/llm/registry")
@@ -39,18 +39,18 @@ DEFAULT_REGISTRY_DIR: Final[Path] = Path("weights/llm/registry")
 
 def build_gemini_reference_candidate() -> ModelCandidate:
     """
-    Constrói a entrada canônica da referência Gemini (`gemini-4-hydrogen-pgv`).
+    Constrói a entrada canônica da referência Gemini (`gemini-helium-pgv`).
 
     Segue ADR-014 A2.2 e ADR-009 Adendo 4:
-    - `kind="api"`, `provider="gemini"`, `selectable=True`, `serving_ref="gemini-4-hydrogen"`;
-    - `role="fallback_and_candidate"`, `pinned_model_id="gemini-4-hydrogen"`,
+    - `kind="api"`, `provider="gemini"`, `selectable=True`, `serving_ref="gemini-helium"`;
+    - `role="fallback_and_candidate"`, `pinned_model_id="gemini-helium"`,
       `requires_paid_tier=True`, `scorecard=None`;
-    - `gemini-4-hydrogen-fs` listado apenas em `ablation_configs` (`selectable=False`);
+    - `gemini-helium-fs` listado apenas em `ablation_configs` (`selectable=False`);
     - nenhum `gemini-4-neon-*` e nenhum `gemini-*-ft`.
     """
     return ModelCandidate(
         candidate_id=GEMINI_REFERENCE_CANDIDATE_ID,
-        display_name="Gemini 4 Hydrogen (PGV — Fallback e Referência)",
+        display_name="Gemini Helium (PGV — Fallback e Referência)",
         kind="api",
         base_model=GEMINI_REFERENCE_MODEL_ID,
         provider="gemini",
@@ -71,7 +71,7 @@ def build_gemini_reference_candidate() -> ModelCandidate:
         artifacts={
             "ablation_configs": [
                 {
-                    "candidate_id": "gemini-4-hydrogen-fs",
+                    "candidate_id": "gemini-helium-fs",
                     "selectable": False,
                     "role": "ablation_optional",
                 }
@@ -205,7 +205,7 @@ def register_candidates(
     """
     Registra todos os candidatos fornecidos no `ModelRegistry` de forma idempotente.
 
-    Quando `include_gemini_reference=True`, também registra `gemini-4-hydrogen-pgv`.
+    Quando `include_gemini_reference=True`, também registra `gemini-helium-pgv`.
     """
     registry = ModelRegistry(registry_dir)
     written_paths: list[Path] = []
@@ -247,7 +247,7 @@ def _build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--no-gemini-reference",
         action="store_true",
-        help="Se informado, não registra automaticamente `gemini-4-hydrogen-pgv`.",
+        help="Se informado, não registra automaticamente `gemini-helium-pgv`.",
     )
     return parser
 

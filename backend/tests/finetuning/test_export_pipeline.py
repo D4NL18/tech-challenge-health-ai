@@ -763,8 +763,8 @@ def test_register_writes_non_finalists_default_adapter_and_gemini_as_expected(
     assert default_reference.selectable is False
     assert default_reference.hf_revision == FAKE_DEFAULT_COMMIT_SHA
     assert default_reference.hyperparams["lora_r"] == 16
-    assert entries["gemini-4-hydrogen-pgv"].kind == "api"
-    assert entries["gemini-4-hydrogen-pgv"].scorecard is None
+    assert entries["gemini-helium-pgv"].kind == "api"
+    assert entries["gemini-helium-pgv"].scorecard is None
 
 
 def test_register_with_skip_flags_registers_without_publishing(

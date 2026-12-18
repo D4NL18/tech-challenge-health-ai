@@ -253,7 +253,7 @@ class TestMaskPayload:
     def test_drops_all_keys_outside_allowlist(self) -> None:
         # Arrange
         raw_payload: dict[str, Any] = {
-            "model": "gemini-4-hydrogen",
+            "model": "gemini-helium",
             "input_tokens": 120,
             "question": "Qual o tratamento da paciente Maria?",
             "answer": "Sugestão terapêutica...",
@@ -271,7 +271,7 @@ class TestMaskPayload:
         sanitized = mask_payload(raw_payload)
 
         # Assert
-        assert sanitized == {"model": "gemini-4-hydrogen", "input_tokens": 120}
+        assert sanitized == {"model": "gemini-helium", "input_tokens": 120}
 
     def test_filters_recursively_in_nested_dicts_lists_and_tuples_and_masks_strings(self) -> None:
         # Arrange
@@ -453,7 +453,7 @@ class TestAuditLoggerAndSinks:
         audit_logger = AuditLogger(sinks=[spy_sink])
         tid = new_trace_id()
         telemetry_payload: dict[str, Any] = {
-            "model": "gemini-4-hydrogen",
+            "model": "gemini-helium",
             "model_version": "2026-11",
             "latency_ms": 842.5,
             "stage_latencies_ms": {"retrieval": 112.0, "llm": 730.5},
@@ -482,7 +482,7 @@ class TestAuditLoggerAndSinks:
             event_type=AuditEventType.LLM_CALL,
             actor_id="medico-01",
             actor_role="MEDICO",
-            model="gemini-4-hydrogen",
+            model="gemini-helium",
             latency_ms=842.5,
             payload=telemetry_payload,
         )
@@ -583,10 +583,10 @@ class TestAuditLoggerAndSinks:
                 actor_id="medico-01",
                 actor_role="MEDICO",
                 patient_code="PAC-001",
-                model="gemini-4-hydrogen",
+                model="gemini-helium",
                 latency_ms=512.0,
                 payload={
-                    "model": "gemini-4-hydrogen",
+                    "model": "gemini-helium",
                     "input_tokens": 500,
                     "output_tokens": 120,
                     "thinking_tokens": 40,

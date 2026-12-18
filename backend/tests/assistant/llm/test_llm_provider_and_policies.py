@@ -108,8 +108,8 @@ def _make_finetuned_candidate(
     )
 
 
-def _make_hydrogen_candidate(
-    candidate_id: str = "gemini-4-hydrogen-pgv",
+def _make_helium_candidate(
+    candidate_id: str = "gemini-helium-pgv",
     *,
     is_eligible: bool = True,
     is_recommended: bool = False,
@@ -117,7 +117,7 @@ def _make_hydrogen_candidate(
 ) -> ModelCandidate:
     return ModelCandidate(
         candidate_id=candidate_id,
-        serving_ref="gemini-4-hydrogen",
+        serving_ref="gemini-helium",
         kind="api",
         retrieval_backend="pgvector",
         is_eligible=is_eligible,
@@ -210,18 +210,18 @@ class TestActiveModelStoreAndResolver:
         # Assert
         assert store.get() == "qwen3-8b-healthai-ft-v2"
 
-    def test_resolver_prioritizes_admin_choice_including_explicit_hydrogen(
+    def test_resolver_prioritizes_admin_choice_including_explicit_helium(
         self, tmp_path: Path
     ) -> None:
         # Arrange
         from app.assistant.llm.active_model import ActiveModelResolver, ActiveModelStore
 
         ft = _make_finetuned_candidate("ft-rec", is_recommended=True, is_eligible=True)
-        hydrogen = _make_hydrogen_candidate("gemini-4-hydrogen-pgv", is_recommended=False)
+        helium = _make_helium_candidate("gemini-helium-pgv", is_recommended=False)
         store = ActiveModelStore(tmp_path / "active_model.json")
-        store.set(hydrogen.candidate_id, actor_id="admin_ops")
+        store.set(helium.candidate_id, actor_id="admin_ops")
         resolver = ActiveModelResolver(
-            candidates=[ft, hydrogen],
+            candidates=[ft, helium],
             store=store,
             default_candidate="ft-rec",
         )
@@ -230,16 +230,16 @@ class TestActiveModelStoreAndResolver:
         resolved = resolver.resolve()
 
         # Assert
-        assert resolved.candidate_id == "gemini-4-hydrogen-pgv"
+        assert resolved.candidate_id == "gemini-helium-pgv"
 
-    def test_resolver_step2_selects_recommended_eligible_finetuned_and_ignores_hydrogen(
+    def test_resolver_step2_selects_recommended_eligible_finetuned_and_ignores_helium(
         self, tmp_path: Path
     ) -> None:
         # Arrange
         from app.assistant.llm.active_model import ActiveModelResolver, ActiveModelStore
 
-        hydrogen_higher = _make_hydrogen_candidate(
-            "gemini-4-hydrogen-pgv",
+        helium_higher = _make_helium_candidate(
+            "gemini-helium-pgv",
             is_recommended=True,
             is_eligible=True,
             composite_score=0.99,
@@ -264,7 +264,7 @@ class TestActiveModelStoreAndResolver:
         )
         store = ActiveModelStore(tmp_path / "active_model.json")
         resolver = ActiveModelResolver(
-            candidates=[hydrogen_higher, ft_ineligible, ft_lower, ft_best],
+            candidates=[helium_higher, ft_ineligible, ft_lower, ft_best],
             store=store,
             default_candidate="ft-rec-low",
         )
@@ -282,7 +282,7 @@ class TestActiveModelStoreAndResolver:
         # Arrange
         from app.assistant.llm.active_model import ActiveModelResolver, ActiveModelStore
 
-        hydrogen = _make_hydrogen_candidate("gemini-4-hydrogen-pgv", is_recommended=True)
+        helium = _make_helium_candidate("gemini-helium-pgv", is_recommended=True)
         ft_default = _make_finetuned_candidate(
             "ft-finalist-f3",
             is_recommended=False,
@@ -290,7 +290,7 @@ class TestActiveModelStoreAndResolver:
         )
         store = ActiveModelStore(tmp_path / "active_model.json")
         resolver = ActiveModelResolver(
-            candidates=[hydrogen, ft_default],
+            candidates=[helium, ft_default],
             store=store,
             default_candidate="ft-finalist-f3",
         )
@@ -305,15 +305,15 @@ class TestActiveModelStoreAndResolver:
     @pytest.mark.parametrize(
         "forbidden_default",
         [
-            "gemini-4-hydrogen",
-            "gemini-4-hydrogen-pgv",
+            "gemini-helium",
+            "gemini-helium-pgv",
             "GEMINI-3.8-flash",
-            "custom-hydrogen-v1",
+            "custom-helium-v1",
             "gemini-4-neon",
             "neon-preview",
         ],
     )
-    def test_resolver_rejects_gemini_hydrogen_and_neon_as_default_candidate(
+    def test_resolver_rejects_gemini_helium_and_neon_as_default_candidate(
         self, tmp_path: Path, forbidden_default: str
     ) -> None:
         # Arrange
@@ -329,20 +329,20 @@ class TestActiveModelStoreAndResolver:
                 default_candidate=forbidden_default,
             )
 
-    def test_resolver_never_resolves_hydrogen_in_steps_2_or_3_and_raises_ast_021(
+    def test_resolver_never_resolves_helium_in_steps_2_or_3_and_raises_ast_021(
         self, tmp_path: Path
     ) -> None:
         # Arrange
         from app.assistant.llm.active_model import ActiveModelResolver, ActiveModelStore
 
-        hydrogen = _make_hydrogen_candidate(
-            "gemini-4-hydrogen-pgv",
+        helium = _make_helium_candidate(
+            "gemini-helium-pgv",
             is_recommended=True,
             is_eligible=True,
         )
         store = ActiveModelStore(tmp_path / "active_model.json")
         resolver = ActiveModelResolver(
-            candidates=[hydrogen],
+            candidates=[helium],
             store=store,
             default_candidate=None,
         )
@@ -474,11 +474,11 @@ class TestContingencyCoordinator:
         self,
         *,
         policy: str = "gemini_on_failure",
-        hydrogen_eligible: bool = True,
+        helium_eligible: bool = True,
         paid_tier_confirmed: bool = True,
         probe_status: str = "PAGO",
         daily_budget_usd: float = 0.10,
-        hydrogen_user_limit: int = 5,
+        helium_user_limit: int = 5,
         fallback_circuit_open: bool = False,
         audit_sink: _SpyAuditSink | None = None,
     ):
@@ -506,9 +506,9 @@ class TestContingencyCoordinator:
 
         coordinator = ContingencyCoordinator(
             policy=policy,
-            fallback_candidate=_make_hydrogen_candidate(is_eligible=hydrogen_eligible),
+            fallback_candidate=_make_helium_candidate(is_eligible=helium_eligible),
             paid_tier_guard=tier_guard,
-            rate_limiter=RateLimiter(hydrogen_user_daily_limit=hydrogen_user_limit),
+            rate_limiter=RateLimiter(helium_user_daily_limit=helium_user_limit),
             cost_ledger=CostLedger(daily_budget_usd=daily_budget_usd, monthly_budget_usd=0.50),
             fallback_circuit=fallback_cb,
             audit=AuditLogger(sinks=[audit_sink]) if audit_sink is not None else None,
@@ -542,7 +542,7 @@ class TestContingencyCoordinator:
         assert cold_exc.value.code == "AST-022"
         assert probe_calls["count"] == 0
 
-    def test_gemini_on_failure_approves_hydrogen_on_failure_and_emits_audit(self) -> None:
+    def test_gemini_on_failure_approves_helium_on_failure_and_emits_audit(self) -> None:
         # Arrange
         from app.assistant.llm.deadline import RequestDeadline
 
@@ -562,7 +562,7 @@ class TestContingencyCoordinator:
         )
 
         # Assert
-        assert target.candidate_id == "gemini-4-hydrogen-pgv"
+        assert target.candidate_id == "gemini-helium-pgv"
         assert probe_calls["count"] == 1
         assert any(e.event_type == AuditEventType.LLM_FALLBACK for e in sink.events)
 
@@ -584,7 +584,7 @@ class TestContingencyCoordinator:
         assert exc_info.value.code == "AST-022"
         assert probe_calls["count"] == 0
 
-    def test_gemini_on_failure_or_cold_allows_hydrogen_on_cold_start(self) -> None:
+    def test_gemini_on_failure_or_cold_allows_helium_on_cold_start(self) -> None:
         # Arrange
         from app.assistant.llm.deadline import RequestDeadline
 
@@ -600,7 +600,7 @@ class TestContingencyCoordinator:
         )
 
         # Assert
-        assert target.candidate_id == "gemini-4-hydrogen-pgv"
+        assert target.candidate_id == "gemini-helium-pgv"
 
     def test_blocks_fallback_when_patient_code_is_present_with_ast_021(self) -> None:
         # Arrange
@@ -664,7 +664,7 @@ class TestContingencyCoordinator:
 
         coordinator, probe_calls = self._build_coordinator(
             policy="gemini_on_failure",
-            hydrogen_eligible=False,
+            helium_eligible=False,
         )
         deadline = RequestDeadline(total_budget_s=55.0)
 
@@ -856,7 +856,7 @@ class TestPaidTierGuard:
 
 
 class TestRateLimiterCostLedgerAndPricing:
-    """Valida cotas diárias (15/40 fine-tuned, 5 Hydrogen), orçamento ($0.10/$0.50) e tabela de preços."""
+    """Valida cotas diárias (15/40 fine-tuned, 5 Helium), orçamento ($0.10/$0.50) e tabela de preços."""
 
     def test_finetuned_user_quota_allows_15_and_blocks_16th_with_ast_054(self) -> None:
         # Arrange
@@ -865,7 +865,7 @@ class TestRateLimiterCostLedgerAndPricing:
         limiter = RateLimiter(
             finetuned_user_daily_limit=15,
             finetuned_global_daily_limit=40,
-            hydrogen_user_daily_limit=5,
+            helium_user_daily_limit=5,
         )
 
         # Act
@@ -885,7 +885,7 @@ class TestRateLimiterCostLedgerAndPricing:
         limiter = RateLimiter(
             finetuned_user_daily_limit=15,
             finetuned_global_daily_limit=40,
-            hydrogen_user_daily_limit=5,
+            helium_user_daily_limit=5,
         )
 
         # Act
@@ -898,11 +898,11 @@ class TestRateLimiterCostLedgerAndPricing:
             limiter.check_and_consume("dr_user_9", "finetuned")
         assert exc_info.value.code == "AST-054"
 
-    def test_hydrogen_user_quota_allows_5_and_blocks_6th_with_ast_054(self) -> None:
+    def test_helium_user_quota_allows_5_and_blocks_6th_with_ast_054(self) -> None:
         # Arrange
         from app.assistant.llm.rate_limit import RateLimiter
 
-        limiter = RateLimiter(hydrogen_user_daily_limit=5)
+        limiter = RateLimiter(helium_user_daily_limit=5)
 
         # Act
         for _ in range(5):
@@ -957,19 +957,19 @@ class TestRateLimiterCostLedgerAndPricing:
         with pytest.raises(ValueError):
             ledger.record_cost(-0.01)
 
-    def test_estimate_cost_usd_matches_hydrogen_pricing_table(self) -> None:
+    def test_estimate_cost_usd_matches_helium_pricing_table(self) -> None:
         # Arrange
         from app.assistant.llm.pricing import estimate_cost_usd
 
         # Act: 1M input ($1.50) + 1M output ($7.50) = $9.00
         full_million = estimate_cost_usd(
-            "gemini-4-hydrogen-pgv",
+            "gemini-helium-pgv",
             input_tokens=1_000_000,
             output_tokens=1_000_000,
         )
         # Thinking tokens cobrados na tarifa de saída ($7.50/1M)
         with_thinking = estimate_cost_usd(
-            "gemini-4-hydrogen",
+            "gemini-helium",
             input_tokens=2_000,
             output_tokens=500,
             thinking_tokens=500,
@@ -1363,11 +1363,11 @@ class TestSkewCheck:
         # Arrange
         from app.assistant.llm.skew_check import check_candidate_skew
 
-        hydrogen = _make_hydrogen_candidate()
+        helium = _make_helium_candidate()
 
         # Act
         result = check_candidate_skew(
-            hydrogen,
+            helium,
             expected_system_prompt_sha256="1" * 64,
             expected_chat_template_sha256="2" * 64,
         )
