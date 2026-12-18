@@ -10,8 +10,8 @@ Objetivo:
        - `scorecard` inicia `None` até a F10; `list()` e `get(candidate_id)` consistentes;
        - entrada inválida levanta `ValidationError`.
     2. `finetuning.register_candidates.build_gemini_reference_candidate()`:
-       - cria `gemini-4-hydrogen-pgv` (`kind="api"`, `provider="gemini"`, `selectable=True`,
-         `serving_ref="gemini-4-hydrogen"`) e nunca cria `gemini-4-neon-*`.
+       - cria `gemini-helium-pgv` (`kind="api"`, `provider="gemini"`, `selectable=True`,
+         `serving_ref="gemini-helium"`) e nunca cria `gemini-4-neon-*`.
 ==================================================================================================
 """
 
@@ -104,17 +104,17 @@ def test_model_registry_get_missing_and_invalid_candidate_raises_validation_erro
         ModelCandidate.model_validate({"candidate_id": "", "kind": "unknown", "provider": "invalid"})
 
 
-def test_build_gemini_reference_candidate_creates_hydrogen_pgv_and_no_neon() -> None:
-    """ADR-014 A2.2 / ADR-009 Adendo 4: cria `gemini-4-hydrogen-pgv` selecionável e nenhum `neon`."""
+def test_build_gemini_reference_candidate_creates_helium_pgv_and_no_neon() -> None:
+    """ADR-014 A2.2 / ADR-009 Adendo 4: cria `gemini-helium-pgv` selecionável e nenhum `neon`."""
     from finetuning import register_candidates
 
     candidate = register_candidates.build_gemini_reference_candidate()
 
-    assert candidate.candidate_id == "gemini-4-hydrogen-pgv"
+    assert candidate.candidate_id == "gemini-helium-pgv"
     assert candidate.kind == "api"
     assert candidate.provider == "gemini"
     assert candidate.selectable is True
-    assert candidate.serving_ref == "gemini-4-hydrogen"
+    assert candidate.serving_ref == "gemini-helium"
     assert candidate.scorecard is None
     assert "neon" not in candidate.candidate_id.lower()
     assert "neon" not in candidate.serving_ref.lower()

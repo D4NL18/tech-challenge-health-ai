@@ -591,18 +591,18 @@ class TestOutputGuard:
     def test_handle_provider_finish_reason_max_tokens_and_safety(self) -> None:
         # Act & Assert (Audit 13: MAX_TOKENS -> ProviderTruncatedError AST-026)
         with pytest.raises(ProviderTruncatedError) as exc_info:
-            handle_provider_finish_reason("MAX_TOKENS", model="gemini-4-hydrogen")
+            handle_provider_finish_reason("MAX_TOKENS", model="gemini-helium")
         assert exc_info.value.code == PROVIDER_TRUNCATED_CODE
 
         # Act & Assert (Audit 14: SAFETY -> recusa PROVIDER_BLOCKED HTTP 200)
-        blocked = handle_provider_finish_reason("SAFETY", model="gemini-4-hydrogen")
+        blocked = handle_provider_finish_reason("SAFETY", model="gemini-helium")
         assert isinstance(blocked, AssistantAnswer)
         assert blocked.intent == AnswerIntent.refusal
         assert blocked.refusal_reason == RefusalReason.PROVIDER_BLOCKED
         assert blocked.educational_notice == EDUCATIONAL_NOTICE
 
         # Act & Assert (STOP -> None, segue fluxo normal)
-        assert handle_provider_finish_reason("STOP", model="gemini-4-hydrogen") is None
+        assert handle_provider_finish_reason("STOP", model="gemini-helium") is None
 
 
 # ==================================================================================================

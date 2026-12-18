@@ -77,15 +77,15 @@ def _reference_payload(candidate_id: str = "qwen3-0.6b") -> dict[str, Any]:
 def _api_payload() -> dict[str, Any]:
     """Candidato Gemini: servido pela API, nunca pelo healthai-llm."""
     return {
-        "candidate_id": "gemini-4-hydrogen-pgv",
-        "display_name": "Gemini 4 Hydrogen",
+        "candidate_id": "gemini-helium-pgv",
+        "display_name": "Gemini Helium",
         "kind": "api",
-        "base_model": "gemini-4-hydrogen",
+        "base_model": "gemini-helium",
         "provider": "gemini",
-        "serving_ref": "gemini-4-hydrogen",
+        "serving_ref": "gemini-helium",
         "selectable": True,
         "role": "fallback_and_candidate",
-        "pinned_model_id": "gemini-4-hydrogen",
+        "pinned_model_id": "gemini-helium",
     }
 
 

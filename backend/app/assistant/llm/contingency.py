@@ -174,7 +174,7 @@ class CircuitBreaker:
 
 
 class ContingencyCoordinator:
-    """Orquestra a liberação fail-closed do candidato de contingência externa (Hydrogen)."""
+    """Orquestra a liberação fail-closed do candidato de contingência externa (Helium)."""
 
     def __init__(
         self,

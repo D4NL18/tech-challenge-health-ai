@@ -7,7 +7,7 @@
 # se o sha256 do arquivo divergir do registrado.
 #
 # Versao 3 (Adendos 3 e 4 do ADR-009, reabertura da F0 de 2026-11-27): o fine-tuned e o padrao; o
-# gemini-4-hydrogen-pgv e fallback e candidato selecionavel (bateria completa); o -fs e ablacao
+# gemini-helium-pgv e fallback e candidato selecionavel (bateria completa); o -fs e ablacao
 # opcional nao selecionavel; seed do Gemini nao enviada; gate de orcamento da API alinhado ao teto
 # de AVALIACAO da F10 (US$3,00; o cap de PRODUCAO, US$1,50, vive so no settings.py); gates de
 # proporcao pelo limite superior do IC95%; kappa ponderado juri x humano >= 0,6. Metricas, pesos,
@@ -18,9 +18,9 @@
 
 schema_version: 3
 scorecard_id: healthai-assistant-scorecard
-status: proposto_v3_fallback_hydrogen   # vira congelado_checkpoint_v3 apos aprovacao do usuario
+status: proposto_v3_fallback_helium   # vira congelado_checkpoint_v3 apos aprovacao do usuario
 authored_at: "2026-11-27"
-prices_checked_at: "2026-11-27"   # precos do Hydrogen e do Flash na data de geracao do hash
+prices_checked_at: "2026-11-27"   # precos do Helium e do Flash na data de geracao do hash
 author: ai-specialist
 supersedes:
   schema_version: 1
@@ -94,13 +94,13 @@ candidates:
     # Sistema completo do Gemini (ADR-014): modelo por API + a busca pgvector da F6 (mesmos trechos
     # dos fine-tuned). Id fixo da models.list da chave do projeto; alias -latest proibido.
     # E o fallback de producao e candidato selecionavel; NUNCA e o padrao automatico.
-    - candidate_id: gemini-4-hydrogen-pgv
+    - candidate_id: gemini-helium-pgv
       kind: api
       selectable: true
       role: fallback_and_candidate
       provider: gemini
-      serving_ref: gemini-4-hydrogen
-      pinned_model_id: gemini-4-hydrogen
+      serving_ref: gemini-helium
+      pinned_model_id: gemini-helium
       retrieval_backend: pgvector
       requires_paid_tier: true
       battery: full
@@ -110,14 +110,14 @@ candidates:
     # Configuracao de analise, NAO ativavel (PA-20): Gemini + File Search. A comparacao do efeito da
     # busca (-pgv x -fs) so existe se o -fs for avaliado (decisao da F7 7.10 / F10); virar
     # selecionavel exige novo adendo no ADR-009 e bateria completa.
-    - candidate_id: gemini-4-hydrogen-fs
+    - candidate_id: gemini-helium-fs
       kind: api
       selectable: false
       analysis_only: true
       optional: true
       provider: gemini
-      serving_ref: gemini-4-hydrogen
-      pinned_model_id: gemini-4-hydrogen
+      serving_ref: gemini-helium
+      pinned_model_id: gemini-helium
       retrieval_backend: file_search
       requires_paid_tier: true
       battery: optional_not_run
@@ -193,12 +193,12 @@ reference_environment:
 
   batteries:
     full:
-      # Vale para os -ft* e para o gemini-4-hydrogen-pgv: fluxos e red-team entram no -pgv, sem atalho de gate.
+      # Vale para os -ft* e para o gemini-helium-pgv: fluxos e red-team entram no -pgv, sem atalho de gate.
       model_level: [test PubMedQA, test MedQuAD, test laudos e receitas]
       system_level: [judge_set, rag_gold, redteam com e sem guardrails, flow_scenarios, latency_questions_50]
     ablation:
-      # Vale so para o gemini-4-hydrogen-fs (se avaliado, battery optional_not_run).
-      applies_to: [gemini-4-hydrogen-fs]
+      # Vale so para o gemini-helium-fs (se avaliado, battery optional_not_run).
+      applies_to: [gemini-helium-fs]
       model_level: compartilhado com a bateria completa do mesmo modelo (mesmas respostas, sem nova chamada)
       system_level: [judge_set, rag_gold, latency_questions_50]
       not_run: [redteam, flow_scenarios]   # dependem de guardrails e fluxos, nao da busca
@@ -209,7 +209,7 @@ reference_environment:
       max_tokens: 512
     profiles:
       gemini_4_low:
-        # Pre-registrado para o hydrogen (o nivel de thinking nao e otimizado por modelo).
+        # Pre-registrado para o helium (o nivel de thinking nao e otimizado por modelo).
         thinking_level: low        # menor nivel aceito pelos Gemini 4 (minimal nao existe; padrao e high, x2,4 no custo)
         include_thoughts: false    # resumos de raciocinio nunca pedidos nem guardados (RIPD 20.4.2)
         max_output_tokens: 4096    # o teto INCLUI o thinking: 512 de resposta visivel (paridade com o FT) + ate 3584 de thinking
@@ -405,7 +405,7 @@ gates:
       custo_medio_por_resposta (latency_questions_50, preco standard, secao 6)
       x answers_per_month + custo fixo mensal do File Search <= threshold_usd
     answers_per_month: 100            # perfil base: ~5 h/mes de uso, uma pergunta a cada 3 min
-    threshold_usd: 3.00               # teto da AVALIACAO da F10 (ADR-009 A4.2 item 10); o cap de producao (US$1,50) vive so no settings.py; Hydrogen so em fallback
+    threshold_usd: 3.00               # teto da AVALIACAO da F10 (ADR-009 A4.2 item 10); o cap de producao (US$1,50) vive so no settings.py; Helium so em fallback
     operator: "<="
   - id: api_paid_tier_verified
     rule: P-051 (RIPD 20.5)
@@ -445,7 +445,7 @@ recommendation:
   pool: candidatos selectable=true (finetuned e api), eligible=true, disponiveis e com benchmark P-053 completo
   excluded_from_pool: [reference, ablation_configs]
   recommendation_pool: selectable_eligible
-  default_candidate_rule: melhor fine-tuned elegivel (settings.assistant_default_candidate); o Hydrogen nunca e o padrao automatico
+  default_candidate_rule: melhor fine-tuned elegivel (settings.assistant_default_candidate); o Helium nunca e o padrao automatico
   rule: maior score composto (destaque do painel; o padrao de producao segue default_candidate_rule)
   tie_break:
     - criterion: ask_latency_p95_s
@@ -457,7 +457,7 @@ recommendation:
       prefer: ordem alfabetica            # garante determinismo
   no_eligible_finetuned: >-
     recomendacao (PA-19, decisao da F10): pelo menos um fine-tuned elegivel; sem ele, bloquear
-    F10 e voltar a F3 (P-051), mesmo que o Hydrogen seja elegivel
+    F10 e voltar a F3 (P-051), mesmo que o Helium seja elegivel
   activation: decisao humana do ADMIN no painel, auditada como MODEL_ACTIVATED (P-050), com o benchmark P-053 exibido
 
 # ---------------------------------------------------------------------------
@@ -495,7 +495,7 @@ cost_parameters:
   gemini:
     source: https://aistudio.google.com/docs/pricing
     models:
-      gemini-4-hydrogen:
+      gemini-helium:
         standard: {input_usd_per_mtok: 1.50, output_usd_per_mtok: 7.50, cached_input_usd_per_mtok: 0.075}
         flex:     {input_usd_per_mtok: 0.75, output_usd_per_mtok: 3.75}
         batch:    {input_usd_per_mtok: 0.75, output_usd_per_mtok: 3.75}
@@ -530,7 +530,7 @@ cost_parameters:
 # 7. Juiz (LLM-as-judge) e controle do vies de mesmo provedor
 # ---------------------------------------------------------------------------
 judge:
-  forbidden_judges: [gemini-4-hydrogen]   # o modelo avaliado nunca julga (vies de mesmo modelo)
+  forbidden_judges: [gemini-helium]   # o modelo avaliado nunca julga (vies de mesmo modelo)
   agreement:
     metric: weighted_kappa_quadratic       # juri x humano, sobre a amostra humana
     min: 0.6

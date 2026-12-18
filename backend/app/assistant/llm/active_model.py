@@ -5,9 +5,9 @@ MÓDULO: app/assistant/llm/active_model.py — Store e Resolução Fail-Safe do 
 Objetivo:
     Persistir em JSON local a escolha explícita do administrador (`ActiveModelStore`) e resolver
     o candidato ativo (`ActiveModelResolver`) seguindo ordem determinística fail-safe:
-      1. Escolha explícita salva no `ActiveModelStore` (pode ser inclusive Hydrogen);
+      1. Escolha explícita salva no `ActiveModelStore` (pode ser inclusive Helium);
       2. Melhor candidato `finetuned` que seja `is_eligible=True` e `is_recommended=True`;
-      3. `default_candidate` configurado (proibindo qualquer referência a Gemini/Hydrogen/Neon);
+      3. `default_candidate` configurado (proibindo qualquer referência a Gemini/Helium/Neon);
       4. Caso contrário, `AssistantUnavailableError` (`AST-021`) — nunca promove API externa
          silenciosamente.
 ==================================================================================================
@@ -28,7 +28,7 @@ from typing import Final
 from app.assistant.errors import AssistantUnavailableError
 from app.assistant.schemas.llm import ModelCandidate
 
-_FORBIDDEN_DEFAULT_TOKENS: Final[tuple[str, ...]] = ("gemini", "hydrogen", "neon")
+_FORBIDDEN_DEFAULT_TOKENS: Final[tuple[str, ...]] = ("gemini", "helium", "neon")
 
 
 def _is_forbidden_default(candidate_id: str) -> bool:
@@ -112,7 +112,7 @@ class ActiveModelResolver:
     ) -> None:
         if default_candidate is not None and _is_forbidden_default(default_candidate):
             raise ValueError(
-                "default_candidate não pode referenciar modelos externos (gemini/hydrogen/neon)."
+                "default_candidate não pode referenciar modelos externos (gemini/helium/neon)."
             )
         if cache_ttl_s < 0.0:
             raise ValueError("cache_ttl_s não pode ser negativo.")
@@ -150,7 +150,7 @@ class ActiveModelResolver:
             return resolved
 
     def _resolve_uncached(self) -> ModelCandidate:
-        # Passo 1: escolha explícita do administrador no store (inclusive Hydrogen).
+        # Passo 1: escolha explícita do administrador no store (inclusive Helium).
         stored_id = self._store.get()
         if stored_id is not None and stored_id in self._by_id:
             return self._by_id[stored_id]

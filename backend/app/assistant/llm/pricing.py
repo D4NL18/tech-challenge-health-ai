@@ -4,7 +4,7 @@ MÓDULO: app/assistant/llm/pricing.py — Tabela de Preços e Estimativa de Cust
 ==================================================================================================
 Objetivo:
     Calcular de forma determinística o custo estimado (USD) de chamadas a modelos externos
-    (ex.: Gemini 4 Hydrogen: $1.50/1M entrada, $7.50/1M saída + thinking tokens) mantendo custo
+    (ex.: Gemini Helium: $1.50/1M entrada, $7.50/1M saída + thinking tokens) mantendo custo
     zero para modelos locais fine-tuned.
 ==================================================================================================
 """
@@ -26,14 +26,14 @@ class ModelPricing:
     cached_input_per_million_usd: float = 0.0
 
 
-_HYDROGEN_PRICING: Final[ModelPricing] = ModelPricing(
+_HELIUM_PRICING: Final[ModelPricing] = ModelPricing(
     input_per_million_usd=1.50,
     output_per_million_usd=7.50,
     cached_input_per_million_usd=0.375,
 )
 
 _PRICING_BY_PREFIX: Final[tuple[tuple[str, ModelPricing], ...]] = (
-    ("gemini-4-hydrogen", _HYDROGEN_PRICING),
+    ("gemini-helium", _HELIUM_PRICING),
 )
 
 

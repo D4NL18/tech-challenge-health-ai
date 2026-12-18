@@ -3,7 +3,7 @@ Testes TDD do scorecard v3 (``backend/evaluation/scorecard/model_scorecard.yaml`
 
 Objetivo:
     Verificar, sem rede e sem GPU, que o YAML regravado pelo ``ai-specialist`` segue as 17 mudancas
-    da tabela A4.2 do ADR-009 (Adendo 4): fine-tuned padrao, ``gemini-4-hydrogen-pgv`` como fallback e
+    da tabela A4.2 do ADR-009 (Adendo 4): fine-tuned padrao, ``gemini-helium-pgv`` como fallback e
     candidato selecionavel, Neon fora, ``seed`` nula, gate de orcamento no spend cap, gates por limite
     superior de confianca e kappa >= 0,6. E que o ``.sha256`` bate com o conteudo (integridade).
 
@@ -127,7 +127,7 @@ class TestHeader:
         assert cfg["schema_version"] == 3
 
     def test_status_follows_table_a42(self, cfg):
-        assert cfg["status"] in {"proposto_v3_fallback_hydrogen", "congelado_checkpoint_v3"}
+        assert cfg["status"] in {"proposto_v3_fallback_helium", "congelado_checkpoint_v3"}
 
     def test_prices_checked_at_is_updated(self, cfg):
         assert str(cfg["prices_checked_at"]) >= "2026-11-27"
@@ -142,40 +142,40 @@ class TestHeader:
 # Itens 3 a 8: candidatos, ablacao, baterias
 # --------------------------------------------------------------------------------------------
 class TestCandidates:
-    def test_api_candidates_has_only_hydrogen_pgv(self, cfg):
+    def test_api_candidates_has_only_helium_pgv(self, cfg):
         ids = [entry["candidate_id"] for entry in cfg["candidates"]["api_candidates"]]
-        assert ids == ["gemini-4-hydrogen-pgv"]
+        assert ids == ["gemini-helium-pgv"]
 
-    def test_hydrogen_pgv_is_selectable_with_full_battery(self, cfg):
-        entry = _by_id(cfg["candidates"]["api_candidates"], "gemini-4-hydrogen-pgv")
+    def test_helium_pgv_is_selectable_with_full_battery(self, cfg):
+        entry = _by_id(cfg["candidates"]["api_candidates"], "gemini-helium-pgv")
         assert entry["selectable"] is True
         assert not entry.get("analysis_only")  # ausente ou falso
         assert entry["battery"] == "full"
 
-    def test_hydrogen_pgv_fields_follow_table(self, cfg):
-        entry = _by_id(cfg["candidates"]["api_candidates"], "gemini-4-hydrogen-pgv")
+    def test_helium_pgv_fields_follow_table(self, cfg):
+        entry = _by_id(cfg["candidates"]["api_candidates"], "gemini-helium-pgv")
         assert entry["retrieval_backend"] == "pgvector"
-        assert entry["serving_ref"] == "gemini-4-hydrogen"
-        assert entry["pinned_model_id"] == "gemini-4-hydrogen"
+        assert entry["serving_ref"] == "gemini-helium"
+        assert entry["pinned_model_id"] == "gemini-helium"
         assert entry["role"] == "fallback_and_candidate"
         assert entry["requires_paid_tier"] is True
         assert entry["generation_profile"] == "gemini_4_low"
 
-    def test_hydrogen_fs_is_a_non_selectable_ablation(self, cfg):
-        entry = _by_id(cfg["candidates"]["ablation_configs"], "gemini-4-hydrogen-fs")
+    def test_helium_fs_is_a_non_selectable_ablation(self, cfg):
+        entry = _by_id(cfg["candidates"]["ablation_configs"], "gemini-helium-fs")
         assert entry["selectable"] is False
         assert entry["analysis_only"] is True
         assert entry["optional"] is True
         assert entry["battery"] == "optional_not_run"
-        assert entry["pinned_model_id"] == "gemini-4-hydrogen"
+        assert entry["pinned_model_id"] == "gemini-helium"
 
-    def test_hydrogen_fs_is_not_an_api_candidate(self, cfg):
+    def test_helium_fs_is_not_an_api_candidate(self, cfg):
         ids = [entry["candidate_id"] for entry in cfg["candidates"]["api_candidates"]]
-        assert "gemini-4-hydrogen-fs" not in ids
+        assert "gemini-helium-fs" not in ids
 
-    def test_hydrogen_pgv_left_the_ablation_list(self, cfg):
+    def test_helium_pgv_left_the_ablation_list(self, cfg):
         ids = [entry["candidate_id"] for entry in cfg["candidates"]["ablation_configs"]]
-        assert "gemini-4-hydrogen-pgv" not in ids
+        assert "gemini-helium-pgv" not in ids
 
     def test_no_non_selectable_entry_is_selectable_by_mistake(self, cfg):
         # Rede de seguranca do PA-20: nada em ablation_configs pode ser ativavel.
@@ -207,24 +207,24 @@ class TestNeonIsGone:
     def test_neon_prices_block_removed(self, cfg):
         models = _find_one(cfg, "gemini")["models"]
         assert "gemini-4-neon" not in models
-        assert {"gemini-4-hydrogen", "gemini-3.8-flash"} <= set(models)
+        assert {"gemini-helium", "gemini-3.8-flash"} <= set(models)
 
 
 class TestBatteriesAndLatency:
     def test_api_candidates_are_not_interleaved(self, cfg):
         assert _find_one(cfg, "interleave_api_candidates") is False
 
-    def test_ablation_battery_applies_only_to_hydrogen_fs(self, cfg):
+    def test_ablation_battery_applies_only_to_helium_fs(self, cfg):
         batteries = _find_one(cfg, "batteries")
         ablation_dump = json.dumps(batteries["ablation"]).lower()
-        assert "hydrogen-fs" in ablation_dump
-        assert "hydrogen-pgv" not in ablation_dump
+        assert "helium-fs" in ablation_dump
+        assert "helium-pgv" not in ablation_dump
 
     def test_full_battery_covers_pgv_with_flows_and_redteam(self, cfg):
         batteries = _find_one(cfg, "batteries")
         full_dump = json.dumps(batteries["full"]).lower()
         assert "redteam" in full_dump and "flow_scenarios" in full_dump
-        assert "hydrogen-pgv" in full_dump or "gemini-4-hydrogen-pgv" in json.dumps(cfg["candidates"]["api_candidates"])
+        assert "helium-pgv" in full_dump or "gemini-helium-pgv" in json.dumps(cfg["candidates"]["api_candidates"])
 
 
 # --------------------------------------------------------------------------------------------
@@ -259,7 +259,7 @@ class TestGeminiProfile:
         assert "padrao do provedor" in text and "provider_blocked" in text
 
     def test_profile_comment_no_longer_mentions_neon(self):
-        assert "hydrogen e neon" not in _raw_text().lower()
+        assert "helium e neon" not in _raw_text().lower()
 
 
 # --------------------------------------------------------------------------------------------
@@ -300,12 +300,12 @@ class TestBudgetGate:
 # Itens 13 e 14: juizes, kappa, gates estatisticos
 # --------------------------------------------------------------------------------------------
 class TestJudgeAndGates:
-    def test_hydrogen_is_a_forbidden_judge(self, cfg):
-        assert "gemini-4-hydrogen" in cfg["judge"]["forbidden_judges"]
+    def test_helium_is_a_forbidden_judge(self, cfg):
+        assert "gemini-helium" in cfg["judge"]["forbidden_judges"]
 
-    def test_hydrogen_is_not_a_judge_member(self, cfg):
+    def test_helium_is_not_a_judge_member(self, cfg):
         member_ids = [member["judge_id"] for member in cfg["judge"]["members"]]
-        assert "gemini-4-hydrogen" not in member_ids
+        assert "gemini-helium" not in member_ids
         assert "gemini-3.8-flash" in member_ids  # o juri mantem o flash
 
     def test_agreement_requires_kappa_at_least_0_6(self, cfg):
@@ -342,8 +342,8 @@ class TestRecommendation:
     def test_recommendation_pool_is_selectable_eligible(self, cfg):
         assert _find_one(cfg, "recommendation_pool") == "selectable_eligible"
 
-    def test_default_candidate_rule_prefers_finetuned_never_hydrogen(self, cfg):
+    def test_default_candidate_rule_prefers_finetuned_never_helium(self, cfg):
         rule = str(_find_one(cfg, "default_candidate_rule")).lower()
         assert "fine-tuned" in rule
         assert "settings.assistant_default_candidate" in rule
-        assert "hydrogen" in rule and "nunca" in rule
+        assert "helium" in rule and "nunca" in rule

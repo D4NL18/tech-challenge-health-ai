@@ -13,7 +13,7 @@ Decisões:
     - Fail-safe (R5, ADR-009 Adendo 4 e ADR-014 Adendo 2): o fine-tuned é o padrão e o Gemini só é
       contingência. Sem `.env`, a política é `refuse`, o método de checagem de tier é `none`, o modo
       de dados é `synthetic` e nenhuma chave existe; logo nenhuma chamada paga sai. O modelo de
-      contingência é o `gemini-4-hydrogen` fixado no scorecard v3 (alias `-latest` e o Neon são
+      contingência é o `gemini-helium` fixado no scorecard v3 (alias `-latest` e o Neon são
       recusados), e o candidato padrão nunca pode ser um Gemini.
     - Dinheiro (`plans/00-custos-finops.md`): o contador do backend (US$0,10/dia, US$0,50/mês) é
       soft e fica abaixo do spend cap do Google (US$1,50, hard). O teto de avaliação da F10 vive
@@ -46,15 +46,15 @@ USERNAME_PATTERN: Final[re.Pattern[str]] = re.compile(r"^[a-z][a-z0-9_-]{2,31}$"
 LONG_DIGIT_RUN_PATTERN: Final[re.Pattern[str]] = re.compile(r"\d{5,}")
 
 # Modelo de contingência fixado no scorecard v3 (D13: `pinned_model_id`).
-DEFAULT_GEMINI_FALLBACK_MODEL: Final[str] = "gemini-4-hydrogen"
+DEFAULT_GEMINI_FALLBACK_MODEL: Final[str] = "gemini-helium"
 # Alias móvel troca o modelo sem passar pelo scorecard congelado.
 LATEST_ALIAS_SUFFIX: Final[str] = "-latest"
 # Termos que identificam o Gemini no id do candidato padrão (que deve ser sempre fine-tuned).
-FORBIDDEN_DEFAULT_CANDIDATE_TERMS: Final[tuple[str, ...]] = ("gemini", "hydrogen", "neon")
+FORBIDDEN_DEFAULT_CANDIDATE_TERMS: Final[tuple[str, ...]] = ("gemini", "helium", "neon")
 
 # Validade máxima da checagem de tier pago (ADR-014 Adendo 2: <= 15 min).
 TIER_CHECK_TTL_MAX_S: Final[int] = 900
-# Orçamento do Hydrogen em contingência e spend cap de produção (00-custos-finops.md, B1).
+# Orçamento do Helium em contingência e spend cap de produção (00-custos-finops.md, B1).
 DEFAULT_API_BUDGET_DAILY_USD: Final[float] = 0.10
 DEFAULT_API_BUDGET_MONTHLY_USD: Final[float] = 0.50
 DEFAULT_GEMINI_SPEND_CAP_USD: Final[float] = 1.50
@@ -158,7 +158,7 @@ class AssistantSettings(BaseSettings):
     @field_validator("assistant_default_candidate")
     @classmethod
     def validate_default_candidate(cls, candidate: str | None) -> str | None:
-        """O padrão é sempre fine-tuned: recusa Gemini/Hydrogen/Neon, sem ecoar o valor."""
+        """O padrão é sempre fine-tuned: recusa Gemini/Helium/Neon, sem ecoar o valor."""
         if candidate is None:
             return None
         lowered = candidate.lower()
